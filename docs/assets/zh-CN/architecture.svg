@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" xml:lang="zh-CN" width="1200" height="894" viewBox="0 0 1200 894" role="img" aria-labelledby="title description" font-family="Segoe UI, Microsoft YaHei UI, Microsoft JhengHei UI, Noto Sans CJK SC, Noto Sans CJK TC, Arial, sans-serif">
+ <title id="title">多角色业务流程执行架构</title><desc id="description">已声明的业务契约与有序执行器支持三种策略。单智能体共享有限公开回执，多智能体使用角色自己的页面信息和回执。通过校验的操作在真实独立 Chromium 会话中执行并访问共同应用。记录证据由程序独立验收，生成报告和复现计划。下方单独展示此前的 V4 研究流程。</desc>
+ <defs><marker id="arrow" viewBox="0 0 9 9" refX="8" refY="4.5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L9 4.5 L0 9 L2.5 4.5 Z" fill="#84b6ad"/></marker></defs>
+ <rect width="1200" height="894" rx="16" fill="#11292d"/>
+<text x="42" y="49" font-size="31" fill="#eaf5f2" font-weight="700" text-anchor="start">多角色业务流程执行架构</text>
+<text x="42" y="78" font-size="18" fill="#b5d3cd" font-weight="400" text-anchor="start">RC5 通用业务流程 · 独立浏览器会话操作同一个被测应用</text>
+<rect x="38" y="109" width="540" height="100" rx="8" fill="#1e3a3e" stroke="#446067" stroke-width="1.4"/>
+<text x="57" y="140" font-size="21" fill="#a3e5ca" font-weight="650" text-anchor="start">流程契约</text>
+<text x="57" y="166" font-size="17" fill="#b5d3cd" font-weight="400" text-anchor="start">角色 · 有序步骤 · 允许的候选操作</text>
+<text x="57" y="188" font-size="17" fill="#b5d3cd" font-weight="400" text-anchor="start">业务断言及预期结果</text>
+<path d="M578 159 H622" fill="none" stroke="#84b6ad" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="628" y="109" width="534" height="100" rx="8" fill="#1e3a3e" stroke="#446067" stroke-width="1.4"/>
+<text x="647" y="140" font-size="21" fill="#a3e5ca" font-weight="650" text-anchor="start">有序执行器</text>
+<text x="647" y="166" font-size="17" fill="#b5d3cd" font-weight="400" text-anchor="start">将每一步交给已声明的角色</text>
+<text x="647" y="188" font-size="17" fill="#b5d3cd" font-weight="400" text-anchor="start">保持已定义的流程顺序</text>
+<rect x="38" y="238" width="1124" height="350" rx="11" fill="#173337" stroke="#446067" stroke-width="1.4"/>
+<path d="M895 209 V232" fill="none" stroke="#84b6ad" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<text x="58" y="272" font-size="16" fill="#a3e5ca" font-weight="680" text-anchor="start">决策策略</text>
+<text x="543" y="272" font-size="16" fill="#a3e5ca" font-weight="680" text-anchor="start">真实浏览器执行</text>
+<rect x="57" y="286" width="411" height="58" rx="8" fill="#1e3a3e" stroke="#446067" stroke-width="1.4"/>
+<text x="74" y="309" font-size="19" fill="#eaf5f2" font-weight="650" text-anchor="start">固定脚本</text>
+<text x="74" y="332" font-size="16" fill="#b5d3cd" font-weight="400" text-anchor="start">执行已声明操作及脚本选择。</text>
+<rect x="57" y="358" width="411" height="78" rx="8" fill="#1e3a3e" stroke="#446067" stroke-width="1.4"/>
+<text x="74" y="381" font-size="19" fill="#eaf5f2" font-weight="650" text-anchor="start">单智能体</text>
+<text x="74" y="405" font-size="16" fill="#b5d3cd" font-weight="400" text-anchor="start">当前角色使用统一决策上下文。</text>
+<text x="74" y="425" font-size="16" fill="#b5d3cd" font-weight="400" text-anchor="start">接收有限范围的跨角色公开回执。</text>
+<rect x="57" y="450" width="411" height="117" rx="8" fill="#1e3a3e" stroke="#446067" stroke-width="1.4"/>
+<text x="74" y="473" font-size="19" fill="#eaf5f2" font-weight="650" text-anchor="start">多智能体</text>
+<rect x="70" y="488" width="187" height="67" rx="5" fill="#1b4243" stroke="#539b89" stroke-width="1.4"/>
+<text x="83" y="510" font-size="16" fill="#a3e5ca" font-weight="650" text-anchor="start">角色 A 的决策</text>
+<text x="83" y="531" font-size="14.5" fill="#b5d3cd" font-weight="400" text-anchor="start">自身页面信息</text>
+<text x="83" y="548" font-size="14.5" fill="#b5d3cd" font-weight="400" text-anchor="start">自身公开回执</text>
+<rect x="267" y="488" width="187" height="67" rx="5" fill="#3b3d34" stroke="#ba924e" stroke-width="1.4"/>
+<text x="280" y="510" font-size="16" fill="#efbf76" font-weight="650" text-anchor="start">角色 B 的决策</text>
+<text x="280" y="531" font-size="14.5" fill="#b5d3cd" font-weight="400" text-anchor="start">自身页面信息</text>
+<text x="280" y="548" font-size="14.5" fill="#b5d3cd" font-weight="400" text-anchor="start">自身公开回执</text>
+<path d="M468 315 H495 V419 H539" fill="none" stroke="#84b6ad" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<path d="M468 397 H495" fill="none" stroke="#84b6ad" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M468 510 H495 V419" fill="none" stroke="#84b6ad" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="543" y="379" width="204" height="82" rx="8" fill="#254542" stroke="#75baa3" stroke-width="1.4"/>
+<text x="645" y="403" font-size="19" fill="#eaf5f2" font-weight="650" text-anchor="middle">操作校验</text>
+<text x="645" y="427" font-size="16" fill="#b5d3cd" font-weight="500" text-anchor="middle">已声明候选操作</text>
+<text x="645" y="449" font-size="16" fill="#b5d3cd" font-weight="500" text-anchor="middle">或固定步骤</text>
+<path d="M747 419 H767 V345 H783" fill="none" stroke="#84b6ad" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<path d="M767 419 V500 H783" fill="none" stroke="#84b6ad" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="788" y="303" width="181" height="86" rx="7" fill="#1d4545" stroke="#539b89" stroke-width="1.4"/>
+<text x="878.5" y="335" font-size="20" fill="#a3e5ca" font-weight="650" text-anchor="middle">角色 A</text>
+<text x="878.5" y="361" font-size="15.5" fill="#b5d3cd" font-weight="400" text-anchor="middle">Chromium 上下文</text>
+<rect x="788" y="457" width="181" height="86" rx="7" fill="#3b3d34" stroke="#ba924e" stroke-width="1.4"/>
+<text x="878.5" y="490" font-size="20" fill="#efbf76" font-weight="650" text-anchor="middle">角色 B</text>
+<text x="878.5" y="516" font-size="15.5" fill="#b5d3cd" font-weight="400" text-anchor="middle">Chromium 上下文</text>
+<path d="M969 345 H990 V395 H1005" fill="none" stroke="#84b6ad" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<path d="M969 500 H990 V455 H1005" fill="none" stroke="#84b6ad" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="1010" y="365" width="136" height="117" rx="8" fill="#284849" stroke="#75baa3" stroke-width="1.4"/>
+<text x="1078" y="394" font-size="19" fill="#eaf5f2" font-weight="650" text-anchor="middle">共同应用</text>
+<text x="1078" y="423" font-size="16" fill="#b5d3cd" font-weight="400" text-anchor="middle">共享</text>
+<text x="1078" y="446" font-size="16" fill="#b5d3cd" font-weight="400" text-anchor="middle">业务状态</text>
+<text x="543" y="574" font-size="15.5" fill="#b5d3cd" font-weight="400" text-anchor="start">模型选择使用当前角色可见的页面信息。</text>
+<path d="M878 588 V604 H206 V629" fill="none" stroke="#84b6ad" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="38" y="635" width="336" height="77" rx="8" fill="#1e3a3e" stroke="#446067" stroke-width="1.4"/>
+<text x="57" y="666" font-size="21" fill="#a3e5ca" font-weight="650" text-anchor="start">记录证据</text>
+<text x="57" y="692" font-size="17" fill="#b5d3cd" font-weight="400" text-anchor="start">角色上下文 · 步骤 · 截图</text>
+<path d="M374 674 H421" fill="none" stroke="#84b6ad" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="427" y="635" width="346" height="77" rx="8" fill="#1e3a3e" stroke="#446067" stroke-width="1.4"/>
+<text x="446" y="666" font-size="21" fill="#a3e5ca" font-weight="650" text-anchor="start">独立验收</text>
+<text x="446" y="692" font-size="17" fill="#b5d3cd" font-weight="400" text-anchor="start">确定性业务断言</text>
+<path d="M773 674 H820" fill="none" stroke="#84b6ad" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="826" y="635" width="336" height="77" rx="8" fill="#1e3a3e" stroke="#446067" stroke-width="1.4"/>
+<text x="845" y="666" font-size="21" fill="#a3e5ca" font-weight="650" text-anchor="start">报告与复现计划</text>
+<text x="845" y="692" font-size="17" fill="#b5d3cd" font-weight="400" text-anchor="start">PASS · FAIL · UNKNOWN · ERROR</text>
+<rect x="38" y="743" width="1124" height="126" rx="10" fill="#152f33" stroke="#446067" stroke-width="1.4"/>
+<text x="57" y="773" font-size="19" fill="#eaf5f2" font-weight="650" text-anchor="start">V4 · 历史策略实验</text>
+<text x="1141" y="773" font-size="15" fill="#b5d3cd" font-weight="400" text-anchor="end">单独研究的模型规划与审阅流程</text>
+<rect x="57" y="795" width="197" height="49" rx="5" fill="#203b3e" stroke="#446067" stroke-width="1.4"/>
+<text x="155.5" y="825" font-size="17" fill="#b5d3cd" font-weight="550" text-anchor="middle">角色规划器</text>
+<path d="M254 819.5 H274" fill="none" stroke="#84b6ad" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="279" y="795" width="197" height="49" rx="5" fill="#203b3e" stroke="#446067" stroke-width="1.4"/>
+<text x="377.5" y="825" font-size="17" fill="#b5d3cd" font-weight="550" text-anchor="middle">角色执行</text>
+<path d="M476 819.5 H496" fill="none" stroke="#84b6ad" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="501" y="795" width="197" height="49" rx="5" fill="#203b3e" stroke="#446067" stroke-width="1.4"/>
+<text x="599.5" y="825" font-size="17" fill="#b5d3cd" font-weight="550" text-anchor="middle">操作回执</text>
+<path d="M698 819.5 H718" fill="none" stroke="#84b6ad" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="723" y="795" width="197" height="49" rx="5" fill="#203b3e" stroke="#446067" stroke-width="1.4"/>
+<text x="821.5" y="825" font-size="17" fill="#b5d3cd" font-weight="550" text-anchor="middle">独立审阅</text>
+<path d="M920 819.5 H940" fill="none" stroke="#84b6ad" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" marker-end="url(#arrow)"/>
+<rect x="945" y="795" width="197" height="49" rx="5" fill="#203b3e" stroke="#446067" stroke-width="1.4"/>
+<text x="1043.5" y="825" font-size="17" fill="#b5d3cd" font-weight="550" text-anchor="middle">确定性检查</text>
+</svg>

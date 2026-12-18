@@ -1,5 +1,7 @@
 # Local workbench | 本地工作台
 
+Read the [Quick start](QUICKSTART_RC5.md) ([简体中文](QUICKSTART_RC5.zh-CN.md) · [繁體中文](QUICKSTART_RC5.zh-TW.md)) for first launch and the [User guide](USER_GUIDE.md) ([简体中文](USER_GUIDE.zh-CN.md) · [繁體中文](USER_GUIDE.zh-TW.md)) for configuring projects, roles, assertions, model connections and evidence replay.
+
 ## Windows x64 便携预览版
 
 1. 下载 `PersonaQA-0.3.0rc5-portable-windows-x64.zip`。

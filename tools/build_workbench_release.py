@@ -29,6 +29,25 @@ def sha(path):
         return file_digest(stream,"sha256").hexdigest()
 
 
+def documentation_paths(root):
+    """Keep published guides and their language-matched assets together."""
+    names = [
+        "README.md", "README.zh-CN.md", "README.zh-TW.md",
+        "docs/WORKBENCH.md", "docs/GENERATION_RESULTS.md",
+        "docs/workbench.png", "docs/workbench-preview.png",
+        "docs/workbench-comparison.png", "docs/workflow.csv",
+        "docs/probe.csv", "docs/generation-summary.json",
+    ]
+    for stem in ("QUICKSTART_RC5", "USER_GUIDE"):
+        names.extend(f"docs/{stem}{suffix}.md" for suffix in ("", ".zh-CN", ".zh-TW"))
+    paths = [Path(name) for name in names if (root / name).is_file()]
+    for language in ("en", "zh-CN", "zh-TW"):
+        folder = root / "docs" / "assets" / language
+        paths.extend(path.relative_to(root) for path in sorted(folder.glob("*"))
+                     if path.is_file() and path.suffix in (".png", ".svg"))
+    return paths
+
+
 def stage_source(target):
     target.mkdir(parents=True)
     verify=run_path(str(ROOT/"tools/preflight.py"))["verify"]
@@ -42,8 +61,8 @@ def stage_source(target):
     relative.extend(Path(n) for n in (
         "README.md","pyproject.toml","setup.py","MANIFEST.in",".gitignore",".gitattributes",
         "requirements-browser.lock","tools/preflight.py","tools/verify_runs.py","tools/build_workbench_release.py",
-        "checks/test_comparator.py","tests/__init__.py","tests/test_workbench.py",
-        "docs/WORKBENCH.md","docs/workbench.png","docs/GENERATION_RESULTS.md"))
+        "checks/test_comparator.py","tests/__init__.py","tests/test_workbench.py"))
+    relative.extend(documentation_paths(ROOT))
     relative.extend(Path(n) for n in ("tools/verify_preview_bundle.py","tests/test_preview_config.py",
                                     "tests/test_preview_model_config.py","tests/test_workbench_model_provider.py",
                                     "tests/test_project_workbench.py","tests/test_workbench_workflow_route.py",
@@ -51,8 +70,6 @@ def stage_source(target):
                                     ".github/workflows/preview-release.yml") if (ROOT/n).is_file())
     relative.extend(p.relative_to(ROOT) for p in (ROOT/"tests").glob("*progress*.py"))
     relative.extend(p.relative_to(ROOT) for p in (ROOT/"docs/preview-comparisons").rglob("*.json") if p.is_file())
-    relative.extend(Path("docs")/n for n in (
-        "workbench-preview.png","workbench-comparison.png","workflow.csv","probe.csv","generation-summary.json") if (ROOT/"docs"/n).is_file())
     for path in sorted(set(relative)):
         source=ROOT/path
         if not source.is_file():
@@ -269,11 +286,8 @@ def install_browsers(root,runtime,provided):
 
 
 def add_docs(output,source):
-    output.write(source/"README.md","README.md")
-    for name in ("WORKBENCH.md","workbench.png","workbench-preview.png","workbench-comparison.png","GENERATION_RESULTS.md",
-                 "workflow.csv","probe.csv","generation-summary.json"):
-        document=source/"docs"/name
-        if document.is_file():output.write(document,"docs/"+name)
+    for document in documentation_paths(source):
+        output.write(source/document,document.as_posix())
     for folder in (source/"docs/preview-comparisons").glob("*"):
         for name in ("design.json","results.json"):
             document=folder/name
