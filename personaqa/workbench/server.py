@@ -197,11 +197,14 @@ class Handler(BaseHTTPRequestHandler):
             self._json(403,{"error":"请通过当前工作台页面提交任务。"})
             return
         try:
+            path=urlsplit(self.path).path
             length=int(self.headers.get("Content-Length","0"))
-            if not 0 < length <= 16384 or self.headers.get_content_type()!="application/json":
+            # Workflows can contain sixty steps with multiple candidate locators.
+            # Keep smaller configuration and control requests on their original limit.
+            limit=2*1024*1024 if path=="/api/jobs" else 16384
+            if not 0 < length <= limit or self.headers.get_content_type()!="application/json":
                 raise ValueError("无效的请求格式。")
             data=json.loads(self.rfile.read(length))
-            path=urlsplit(self.path).path
             parts=path.strip("/").split("/")
             if path=="/api/jobs":
                 self._json(201,self.server.jobs.submit(data))

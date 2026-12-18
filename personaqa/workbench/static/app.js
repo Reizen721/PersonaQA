@@ -26,7 +26,7 @@ function newStep(role,action="navigate"){
     sensitive:false,sensitiveTouched:false,expanded:true,allowed:[{action:"click",target:"",label:""},{action:"navigate",target:"/",label:""}]};
 }
 let workflowRoles=[defaultRole("A","发起人"),defaultRole("B","审核人")];
-let workflowSteps=[newStep("A"),newStep("B","expect_text")];
+let workflowSteps=[newStep("A"),newStep("B")];
 let config = null, jobs = [], chosen = null, current = "run", comparisons = [], comparisonRecords = {};
 let polling = false, submitting = false, keyUpdating = false, modelDiscovering=false, pickingDirectory=false, toastTimer;
 let agentKind=null, lastConnection="", checkNumber=0;
@@ -117,7 +117,8 @@ function updateSetup(){
   setupStatus("setup-key-status",connection.configured?"已配置":"待配置",connection.configured?"ready":"");
   text("setup-model-detail",connection.configured?modelLabel(connection):"选择服务商并配置真实模型。");
   const liveLocked=jobs.some(j=>active(j)&&liveModel(j.spec)),keyLocked=keyUpdating||modelDiscovering||liveLocked;
-  for(const id of ["setup-key","model-provider","model-name","model-base-url","key-save","key-clear","discover-models"])$(id).disabled=keyLocked;
+  for(const id of ["setup-key","model-provider","model-name","model-base-url","key-save","key-clear","discover-models","model-catalog"])$(id).disabled=keyLocked;
+  updateModelKeyRequirement();
   text("discover-models",modelDiscovering?"获取中…":"获取模型列表");
   visible("key-clear",connection.configured);
   if(liveLocked)text("setup-key-message","在线任务进行中，模型配置暂时锁定。");
@@ -132,18 +133,25 @@ function updateSetup(){
   text("app-version",config.version?"v"+config.version:"本地预览");
   text("about-version",config.version?"v"+config.version:"本地预览");
 }
+function updateModelKeyRequirement(){
+  const provider=$("model-provider").value, connection=modelConnection();
+  const base=($("model-base-url").value.trim()||providers[provider].base).replace(/\/+$/,"");
+  const reuse=connection.configured&&config?.key_available===true&&connection.provider===provider&&connection.base_url?.replace(/\/+$/,"")===base;
+  $("setup-key").required=provider!=="openai-compatible"&&!reuse;
+  visible("model-key-detail",!!reuse);
+}
 function updateModelProvider(reset=false){
   const provider=$("model-provider").value, info=providers[provider];
-  if(reset){$("model-name").value="";$("model-base-url").value="";$("setup-key").value="";}
+  if(reset){$("model-name").value="";$("model-base-url").value=info.base;$("setup-key").value="";}
   $("model-base-url").placeholder=info.base;$("model-base-url").required=provider==="openai-compatible";
-  $("setup-key").required=provider!=="openai-compatible";
+  updateModelKeyRequirement();visible("model-catalog-field",false);
   $("model-suggestions").replaceChildren(...info.models.map(name=>{const o=node("option");o.value=name;return o;}));
 }
 function fillModelForm(){
   const m=modelConnection();
   if(m.configured&&providers[m.provider]){
     $("model-provider").value=m.provider;$("model-name").value=m.model;$("model-base-url").value=m.base_url||"";
-  }
+  }else $("model-base-url").value=providers[$("model-provider").value].base;
   $("setup-key").value="";updateModelProvider();
 }
 function showModelConfig(show=true){
@@ -159,18 +167,23 @@ async function discoverModels(){
   try{
     const result=await api("/api/config/models",data),models=Array.isArray(result.models)?result.models.filter(m=>typeof m==="string"&&m.length>0):[];
     $("model-suggestions").replaceChildren(...models.map(name=>{const o=node("option");o.value=name;return o;}));
+    const empty=node("option","选择一个模型…");empty.value="";
+    $("model-catalog").replaceChildren(empty,...models.map(name=>{const o=node("option",name);o.value=name;return o;}));
+    $("model-catalog").value=models.includes(data.model)?data.model:"";
+    visible("model-catalog-field",models.length>0);
     text("setup-key-message","已获取 {0} 个模型，可选择或手动输入。",models.length);
   }catch(e){
+    visible("model-catalog-field",false);
     $("setup-key-message").classList.add("is-error");text("setup-key-message","获取模型列表失败，请检查接口地址和密钥；也可以手动输入模型 ID。");
   }finally{
-    modelDiscovering=false;updateSetup();$("model-name").focus();
+    modelDiscovering=false;updateSetup();($("model-catalog-field").hidden?$("model-name"):$("model-catalog")).focus();
   }
 }
 async function configureModel(clear=false){
   if(keyUpdating||modelDiscovering||!config)return;
   const data=clear?{clear:true}:{provider:$("model-provider").value,model:$("model-name").value.trim(),
     base_url:$("model-base-url").value.trim(),key:$("setup-key").value.trim()};
-  keyUpdating=true;$("setup-key").value="";text("setup-key-message","");updateSetup();
+  keyUpdating=true;text("setup-key-message","");updateSetup();
   try{
     const result=await api("/api/config/model",data);
     config.key_available=result.key_available;config.model_connection=result.model_connection;
@@ -369,13 +382,23 @@ function refreshRoleOptions(){
     select.replaceChildren(...roleOptions().map(([id,label])=>{const o=node("option",label);o.value=id;return o;}));
     select.value=selected;
   }
+  refreshStepSummaries();
+}
+function stepSummary(step){
+  const role=workflowRoles.find(r=>r.id===step.role)?.name||"";
+  const detail=step.action==="expect_text"?step.value:
+    step.action==="choose"?step.intent||t("候选操作：{0} 个",step.allowed.length):step.target;
+  return step.role+" · "+role+" · "+t(workflowActions[step.action])+(detail?" · "+detail:"");
+}
+function refreshStepSummaries(){
   for(const [i,step] of workflowSteps.entries()){
     const summary=$("workflow-steps").children[i]?.querySelector(".workflow-step-label");
-    if(summary)summary.textContent=step.role+" · "+(workflowRoles.find(r=>r.id===step.role)?.name||"")+" · "+t(workflowActions[step.action]);
+    if(summary)summary.textContent=stepSummary(step);
   }
 }
 function workflowEditorButtons(){
   $("workflow-add-role").disabled=workflowRoles.length>=6;$("workflow-add-step").disabled=workflowSteps.length>=60;
+  $("workflow-export").disabled=!workflowSteps.length||workflowRoles.some(r=>!r.name.trim());
   for(const b of $("workflow-roles").querySelectorAll("[data-remove-role]")){
     b.disabled=workflowRoles.length<=1||workflowSteps.some(s=>s.role===b.dataset.removeRole);
   }
@@ -418,8 +441,7 @@ function renderWorkflowSteps(){
     const panel=node("details",undefined,"workflow-step"),row=node("div",undefined,"workflow-step-body");
     panel.open=step.expanded!==false;panel.addEventListener("toggle",()=>step.expanded=panel.open);
     const summary=node("summary",undefined,"workflow-step-summary");
-    append(summary,node("b",t("第 {0} 步",i+1)),node("span",
-      step.role+" · "+(workflowRoles.find(r=>r.id===step.role)?.name||"")+" · "+t(workflowActions[step.action]),"workflow-step-label"));
+    append(summary,node("b",t("第 {0} 步",i+1)),node("span",stepSummary(step),"workflow-step-label"));
     const controls=node("div",undefined,"workflow-step-actions");
     const move=(offset)=>{
       const other=i+offset;[workflowSteps[i],workflowSteps[other]]=[workflowSteps[other],workflowSteps[i]];
@@ -427,8 +449,16 @@ function renderWorkflowSteps(){
     };
     const up=button("上移",()=>move(-1),"text-button"),down=button("下移",()=>move(1),"text-button");
     up.disabled=i===0;down.disabled=i===workflowSteps.length-1;
+    const duplicate=button("复制步骤",()=>{
+      if(workflowSteps.length>=60)return;
+      const copy={...step,expanded:true,allowed:step.allowed.map(c=>({...c}))};
+      if(copy.sensitive){copy.value="";copy.needsSensitive=true;}
+      step.expanded=false;workflowSteps.splice(i+1,0,copy);
+      renderWorkflowSteps();updateForm();host.children[i+1]?.querySelector(".workflow-role-select").focus();
+    },"text-button");
+    duplicate.disabled=workflowSteps.length>=60;
     const remove=button("移除",()=>{workflowSteps.splice(i,1);renderWorkflowSteps();updateForm()},"text-button");
-    append(controls,up,down,remove);row.append(controls);
+    append(controls,up,down,duplicate,remove);row.append(controls);
     const selectors=node("div",undefined,"two-fields"),role=editorSelect(roleOptions(),step.role,v=>{step.role=v;refreshRoleOptions()});
     role.className="workflow-role-select";addField(selectors,"角色",role);
     const action=editorSelect(Object.entries(workflowActions),step.action,v=>{
@@ -485,8 +515,18 @@ function addWorkflowRole(){
 }
 function addWorkflowStep(){
   if(workflowSteps.length>=60||!workflowRoles.length)return;
-  workflowSteps.push(newStep(workflowRoles[0].id));renderWorkflowSteps();updateForm();
+  const previous=workflowSteps.at(-1);
+  if(previous)previous.expanded=false;
+  workflowSteps.push(newStep(previous?.role||workflowRoles[0].id));renderWorkflowSteps();updateForm();
   $("workflow-steps").lastElementChild.querySelector(".workflow-role-select").focus();
+}
+function resetWorkflow(){
+  workflowRoles=[defaultRole("A","发起人"),defaultRole("B","审核人")];
+  workflowSteps=[newStep("A"),newStep("B")];
+  if($("project-source").value==="demo")$("project-source").value="local";
+  $("workflow-strategy").value="script";
+  $("workflow-import-status").classList.remove("is-error");text("workflow-import-status","");
+  renderWorkflowEditor();updateForm();$("workflow-roles").querySelector("input").focus();
 }
 function sampleWorkflow(){
   if(config?.workflow_demo?.roles&&config.workflow_demo.steps){
@@ -526,6 +566,19 @@ function workflowDefinition(){
     return step;
   })};
 }
+function exportWorkflow(){
+  const data=spec(),workflow=data.workflow;
+  if(!workflow)return;
+  for(const step of workflow.steps)if(step.sensitive)step.value="";
+  const contract={source:data.source,target:data.target,serve_mode:data.serve_mode,
+    static_path:data.static_path,app_url:data.app_url,asset_hosts:data.asset_hosts,
+    strategy:data.strategy,workflow,...(data.source==="demo"?{demo_fault:data.demo_fault}:{})};
+  const url=URL.createObjectURL(new Blob([JSON.stringify({contract},null,2)+"\n"],{type:"application/json"}));
+  const link=node("a");link.href=url;link.download="personaqa-workflow.json";
+  document.body.append(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+  text("workflow-import-status","已保存流程 JSON。敏感输入已省略，请在下次运行前重新填写。");
+  $("workflow-import-status").classList.remove("is-error");
+}
 async function importWorkflow(file){
   if(!file)return;
   const message=$("workflow-import-status");
@@ -536,10 +589,11 @@ async function importWorkflow(file){
     if(!Array.isArray(roles)||roles.length<1||roles.length>6||!Array.isArray(steps)||steps.length<1||steps.length>60)throw Error("invalid workflow");
     if(roles.some(r=>!r||typeof r.id!=="string"||! /^[A-Z][A-Z0-9_-]{0,15}$/.test(r.id)||typeof r.name!=="string"||!r.name.trim()||r.name.length>80)||
       new Set(roles.map(r=>r.id)).size!==roles.length)throw Error("invalid roles");
-    const omitted=new Set(Array.isArray(data.sensitive_input_steps)?data.sensitive_input_steps.map(s=>typeof s==="number"?s:s?.step):[]);
+    // Replay plans use zero-based numeric indexes. Object-form step numbers are one-based.
+    const omitted=new Set(Array.isArray(data.sensitive_input_steps)?data.sensitive_input_steps.map(s=>typeof s==="number"?s:s?.step-1):[]);
     const parsedSteps=steps.map((s,i)=>{
       if(!s||!roles.some(r=>r.id===s.role)||!Object.hasOwn(workflowActions,s.action))throw Error("invalid step");
-      const step=newStep(s.role,s.action),sensitive=s.action==="fill"&&(s.sensitive===true||omitted.has(i+1));
+      const step=newStep(s.role,s.action),sensitive=s.action==="fill"&&(s.sensitive===true||omitted.has(i));
       for(const key of ["target","value","note","intent"]){
         if(sensitive&&key==="value"){step.value="";continue;}
         if(s[key]!==undefined&&typeof s[key]!=="string")throw Error("invalid step");
@@ -577,15 +631,16 @@ function workflowError(strategy){
   if(!roles.length||roles.some(r=>!r.name.trim()))return "请为每个角色填写名称。";
   if(!steps.length||!steps.some(s=>s.action.startsWith("expect_")))return "请至少添加一个明确的业务验收步骤。";
   if(roles.some(r=>!steps.some(s=>s.role===r.id)))return "每个角色至少需要一个步骤。";
-  for(const s of steps){
-    if(s.needsSensitive&&!s.value)return "请重新填写已省略的敏感输入。";
+  for(const [i,s] of steps.entries()){
+    const stepError=message=>t("第 {0} 步",i+1)+" · "+t(message);
+    if(s.needsSensitive&&!s.value)return stepError("请重新填写已省略的敏感输入。");
     if(!roles.some(r=>r.id===s.role)||targetActions.includes(s.action)&&!s.target.trim()||
       s.action==="navigate"&&(!s.target.startsWith("/")||s.target.startsWith("//"))||
-      s.action==="expect_text"&&!s.value.trim())return "请补全每个步骤的角色、定位及预期内容。";
+      s.action==="expect_text"&&!s.value.trim())return stepError("请补全每个步骤的角色、定位及预期内容。");
     if(s.action==="choose"){
       const keys=s.allowed.map(c=>c.action+" "+c.target.trim());
       if(s.allowed.length<2||s.allowed.length>8||s.allowed.some(c=>!c.target.trim()||
-        c.action==="navigate"&&(!c.target.startsWith("/")||c.target.startsWith("//")))||new Set(keys).size!==keys.length)return "每个选择步骤需声明 2–8 个不同的有效候选操作。";
+        c.action==="navigate"&&(!c.target.startsWith("/")||c.target.startsWith("//")))||new Set(keys).size!==keys.length)return stepError("每个选择步骤需声明 2–8 个不同的有效候选操作。");
     }
   }
   const choiceRoles=new Set(steps.filter(s=>s.action==="choose").map(s=>s.role));
@@ -653,8 +708,12 @@ function updateAgentFields(k,modeled){
   visible("budget-field",modeled&&known);visible("unknown-cost-row",modeled&&configured&&!known);
   for(const id of ["max-calls","max-output-tokens","agent-consent"])$(id).disabled=!modeled||!configured;
   $("budget").disabled=!modeled||!configured||!known;$("unknown-cost").disabled=!modeled||!configured||known;
-  return !modeled||configured&&numberValid("max-calls")&&numberValid("max-output-tokens")&&
-    $("agent-consent").checked&&(known?numberValid("budget"):$("unknown-cost").checked);
+  if(!modeled)return "";
+  if(!configured)return "尚未配置模型，请先连接真实 API。";
+  if(!numberValid("max-calls")||!numberValid("max-output-tokens")||known&&!numberValid("budget"))return "请检查模型调用次数、输出 Token 和适用的费用上限。";
+  if(!$("agent-consent").checked)return "开始智能体测试前，请先确认本次在线调用。";
+  if(!known&&!$("unknown-cost").checked)return "请确认所选模型价格未知。";
+  return "";
 }
 function updateProjectForm(){
   const workflow=$("project-test-mode").value==="workflow";
@@ -667,6 +726,9 @@ function updateProjectForm(){
   text("project-target-label",github?"GitHub 仓库链接":"项目绝对路径");
   $("project-target").placeholder=github?"https://github.com/owner/repository":"D:\\Projects\\MyApp";
   visible("project-target-field",!demo);visible("project-serve-field",!demo);visible("project-advanced",!demo);
+  visible("project-serve-help",!demo);
+  text("project-serve-help",mode==="url"?"请先按项目自身的说明启动应用。目录或仓库用于记录源码，测试实际访问下方本机网址。":
+    mode==="static"?"指定已构建且含 index.html 的相对目录。":"适合已构建的静态网页；需要后端或数据库的应用请选择已启动的本地站点。");
   visible("demo-fault-field",demo);
   visible("project-browse",!demo&&!github&&!!config?.directory_picker_available);
   $("project-browse").disabled=pickingDirectory;
@@ -685,12 +747,13 @@ function updateProjectForm(){
   const validChecks=new Set([entryPath,...checks.map(c=>c.path)]).size<=maxPages&&checks.length<=20&&
     checks.every(c=>c.path.startsWith("/")&&!c.path.startsWith("//")&&!/[\\?#\s]/.test(c.path)&&c.text);
   visible("workflow-fields",workflow);visible("scan-fields",!workflow);
-  let ready,note;
+  let ready,note,error="";
   if(workflow){
-    const strategy=$("workflow-strategy").value,error=workflowError(strategy);
+    const strategy=$("workflow-strategy").value;error=workflowError(strategy);
     text("workflow-note",error||"角色、步骤和业务预期已定义，可开始测试。");
     $("workflow-note").classList.toggle("invalid-note",!!error);
     workflowEditorButtons();
+    refreshStepSummaries();
     ready=!error;
     note=demo?"内置演示使用独立的本机审批站点，可直接运行。":"业务流程将在所选项目中执行，依照已声明的业务预期独立验收。";
   }else{
@@ -698,11 +761,12 @@ function updateProjectForm(){
     note=validChecks?t(ai?"模型仅规划访问顺序，程序执行并判定浏览器检查。":"使用独立浏览器访问同源页面，检查文本、HTTP 和控制台异常，保存截图及报告。")+
       " "+t("项目测试用于页面检查，不代表多人业务验收。"):"每条检查需要页面路径与预期文本，入口和检查页面不得超过最大页面数。";
   }
-  if(!validTarget)note=github?"请输入 GitHub 公共仓库链接。":"请输入项目的绝对目录路径。";
-  else if(!validUrl)note="动态站点须先在本机启动，输入其回环网址。";
-  else if(!demo&&!validHosts)note="请输入精确主机名，不要包含网址、端口或通配符。";
+  if(!ready&&!error)error=validChecks?"请检查最大页面数。":note;
+  if(!validTarget)error=note=github?"请输入 GitHub 公共仓库链接。":"请输入项目的绝对目录路径。";
+  else if(!validUrl)error=note="动态站点须先在本机启动，输入其回环网址。";
+  else if(!demo&&!validHosts)error=note="请输入精确主机名，不要包含网址、端口或通配符。";
   text("project-note",note);
-  return validTarget&&validUrl&&(demo||validHosts)&&ready;
+  return error;
 }
 function updateForm(){
   const k=kind(), strategy=$("case-method").value, caseModeled=strategy==="single"||strategy==="multi",
@@ -715,16 +779,17 @@ function updateForm(){
   for(const option of $("case-method").options)if(["single","multi"].includes(option.value))option.disabled=!configured;
   for(const option of $("workflow-strategy").options)if(["single","multi"].includes(option.value))option.disabled=!configured;
   $("project-strategy").querySelector('option[value="ai"]').disabled=!configured;
+  visible("workflow-model-help",!configured);
   text("case-note",t(strategy==="reference"?"执行冻结业务契约与真实浏览器回归。":
     caseModeled?"使用已配置的真实模型决策，操作由 Chromium 完成。":"按本地规则探索当前页面。")+
     (!configured?" "+t("尚未配置模型，请先连接真实 API。"):""));
-  let disabled=!config,estimate="";
+  let readiness=!config?"连接工作台":"",estimate="";
   if(k==="suite")estimate=t("预计 {0} 轮",Number($("suite-repeat").value)*28);
   else if(k==="case"){
     estimate=t("预计 1 轮 · 可重放");
-    if(caseModeled&&!configured)disabled=true;
+    if(caseModeled&&!configured)readiness="尚未配置模型，请先连接真实 API。";
   }else if(k==="project"){
-    const projectReady=updateProjectForm();disabled ||= !projectReady||projectModeled&&!configured;
+    const projectError=updateProjectForm();readiness=readiness||projectError;
     estimate=(workflow?t("{0} 个角色 · {1} 个步骤",workflowRoles.length,workflowSteps.length):t("最多 {0} 页",Number($("project-max-pages").value)||0))+
       " · "+t(projectModeled?"在线调用":"无模型");
   }else{
@@ -734,15 +799,20 @@ function updateForm(){
     }
     const methods=selectedMethods(),online=methods.some(m=>m!=="script");
     visible("consent-row",online);
-    text("research-note",!config?.research_available?"当前工作区未准备项目快照及静态镜像。可在策略对照页查看已保存实验。":
+    const researchNote=!config?.research_available?"当前工作区未准备项目快照及静态镜像。可在策略对照页查看已保存实验。":
         !researchModel?"在线策略实验需配置 OpenAI GPT-6.2 Sol。":
-          $("research-mode").value==="probes"?"每轮最多八个独立浏览器探针、八次模型决策。":"每轮使用独立浏览器工作区，最多 24 个动作和 8 次模型决策。");
+          $("research-mode").value==="probes"?"每轮最多八个独立浏览器探针、八次模型决策。":"每轮使用独立浏览器工作区，最多 24 个动作和 8 次模型决策。";
+    text("research-note",researchNote);
     const n=($("project").value==="all"?2:1)*($("variant").value==="both"?2:1)*Number($("research-repeat").value)*methods.length;
     estimate=t("预计 {0} 轮",n)+" · "+t(online?"在线调用":"无模型");
-    disabled ||= !config?.research_available||!methods.length||(online&&(!researchModel||!$("online-consent").checked));
+    if(!config?.research_available)readiness=researchNote;
+    else if(!methods.length)readiness="请至少选择一种测试策略。";
+    else if(online&&!researchModel)readiness=researchNote;
+    else if(online&&!$("online-consent").checked)readiness="开始智能体测试前，请先确认本次在线调用。";
   }
-  const agentReady=updateAgentFields(k,modeled);disabled ||= !agentReady;
-  text("run-estimate",estimate);$("submit").disabled=disabled||submitting;
+  const agentError=updateAgentFields(k,modeled);readiness=readiness||agentError;
+  text("run-readiness",readiness);visible("run-readiness",!!readiness);
+  text("run-estimate",estimate);$("submit").disabled=!!readiness||submitting;
   updateSetup();drawRunRuntime();
 }
 function modelJobFields(){
@@ -1027,7 +1097,11 @@ $("setup-workflow-demo").addEventListener("click",()=>{
 $("setup-research").addEventListener("click",()=>{page("run");selectKind("research");$("run-form").scrollIntoView({block:"start"})});
 $("setup-config-model").addEventListener("click",()=>showModelConfig($("model-config").hidden));
 $("agent-config-button").addEventListener("click",()=>showModelConfig());
+$("workflow-config-model").addEventListener("click",()=>showModelConfig());
 $("model-provider").addEventListener("change",()=>updateModelProvider(true));
+$("model-base-url").addEventListener("input",()=>{updateModelKeyRequirement();visible("model-catalog-field",false)});
+$("model-catalog").addEventListener("change",()=>{if($("model-catalog").value)$("model-name").value=$("model-catalog").value});
+$("model-name").addEventListener("input",()=>{$("model-catalog").value=$("model-name").value});
 $("discover-models").addEventListener("click",discoverModels);
 $("key-form").addEventListener("submit",e=>{
   e.preventDefault();configureModel();
@@ -1036,6 +1110,8 @@ $("key-clear").addEventListener("click",()=>configureModel(true));
 $("project-browse").addEventListener("click",pickDirectory);
 $("project-add-check").addEventListener("click",addProjectCheck);
 $("workflow-template").addEventListener("click",sampleWorkflow);
+$("workflow-reset").addEventListener("click",resetWorkflow);
+$("workflow-export").addEventListener("click",exportWorkflow);
 $("workflow-import").addEventListener("change",e=>importWorkflow(e.target.files[0]));
 $("workflow-add-role").addEventListener("click",addWorkflowRole);
 $("workflow-add-step").addEventListener("click",addWorkflowStep);
@@ -1055,6 +1131,7 @@ $("ui-language").addEventListener("change",()=>{
   }
   text("breadcrumb",({run:"执行测试",history:"运行记录",comparison:"策略对照",about:"关于"})[current]);
   text("setup-config-model",$("model-config").hidden?"配置模型":"收起配置");
+  if($("model-catalog").options.length)$("model-catalog").options[0].textContent=t("选择一个模型…");
   for(const wrap of $("methods").querySelectorAll(".method-option")){
     wrap.querySelector("span").textContent=t(labels[wrap.querySelector("input").value]||wrap.querySelector("input").value);
   }

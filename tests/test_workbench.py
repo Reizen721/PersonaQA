@@ -116,6 +116,37 @@ class WorkbenchTest(unittest.TestCase):
                     thread.join()
                     jobs.close()
 
+    def test_long_workflow_can_be_submitted_but_body_limits_remain_bounded(self):
+        with tempfile.TemporaryDirectory() as temp:
+            jobs = StubJobs(Path(temp))
+            with Server(("127.0.0.1", 0), jobs) as server:
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                headers = {"Content-Type": "application/json", "Origin": server.origin,
+                           "X-Workbench-Token": server.token}
+                steps = [{"role": "A", "action": "fill", "target": "#input", "value": "x" * 500}
+                         for _ in range(40)]
+                steps.append({"role": "A", "action": "expect_text", "value": "Ready"})
+                body = json.dumps({"kind": "project", "test_mode": "workflow", "source": "demo",
+                                   "strategy": "script", "workflow": {"roles": [{"id": "A", "name": "A"}],
+                                                                         "steps": steps}}).encode()
+                self.assertGreater(len(body), 16384)
+                try:
+                    with urlopen(Request(server.origin + "/api/jobs", data=body, headers=headers)) as response:
+                        self.assertEqual(response.status, 201)
+                        job = json.load(response)
+                    self.assertEqual(len(jobs.detail(job["id"])["spec"]["workflow"]["steps"]), len(steps))
+                    with self.assertRaises(HTTPError) as oversized:
+                        urlopen(Request(server.origin + "/api/config/model", data=body, headers=headers))
+                    self.assertEqual(oversized.exception.code, 400)
+                    with self.assertRaises(HTTPError) as oversized:
+                        urlopen(Request(server.origin + "/api/jobs", data=b" " * (2 * 1024 * 1024 + 1), headers=headers))
+                    self.assertEqual(oversized.exception.code, 400)
+                finally:
+                    server.shutdown()
+                    thread.join()
+                    jobs.close()
+
     def test_comparison_preserves_project_version_and_error(self):
         key={"project":"ZenAnalysis","version":"original","method":"script"}
         rows=[{**key,"strict":True,"milestones":{"a":True},"wall_seconds":3},

@@ -455,8 +455,10 @@ tbody tr:hover { background: #f7faf6; }
 .model-config-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 15px; margin-bottom: 10px; }
 .model-config-title h3 { font-size: 14px; }
 .model-config-title p { color: var(--muted); font-size: 12px; }
-.model-form { display: grid; grid-template-columns: 1fr 1.15fr 1.55fr 1.18fr; align-items: end; gap: 8px 12px; }
+.model-form { display: grid; grid-template-columns: 1fr 1.4fr 1.15fr 1.6fr; align-items: end; gap: 8px 12px; }
 .model-form .field { margin-bottom: 0; }
+.model-catalog-field { grid-column: 1 / -1; }
+#model-key-detail { grid-column: 1 / -1; margin: 0; }
 .model-form-actions { grid-column: 1 / -1; display: flex; align-items: center; flex-wrap: wrap; gap: 8px 13px; }
 .setup-message { color: var(--teal); font-size: 12px; overflow-wrap: anywhere; }
 .setup-message.is-error { color: var(--danger); }
@@ -599,7 +601,7 @@ html[lang="en"] .role-chip { white-space: normal; }
 .workflow-step[open] .workflow-step-summary::after { transform: rotate(45deg); }
 .workflow-step[open] .workflow-step-summary { color: var(--teal); }
 .workflow-step-body { border-left: 2px solid #9ab8a6; background: #f5f8f4; padding: 7px 10px 2px; margin-bottom: 9px; }
-.workflow-step-actions { display: flex; justify-content: flex-end; gap: 12px; margin-bottom: 4px; }
+.workflow-step-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 12px; margin-bottom: 4px; }
 .workflow-step-body .field { margin-bottom: 9px; }
 .workflow-step-body .consent { margin-block: 5px 9px; }
 .workflow-choices { border-top: 1px solid var(--line); padding-top: 7px; }
@@ -657,6 +659,9 @@ html[lang="en"] .role-chip { white-space: normal; }
 .workflow-import-label { cursor: pointer; }
 .workflow-import-label:has(input:focus-visible) { outline: 2px solid #37a88e; outline-offset: 3px; }
 #workflow-import-status:not(:empty) { margin-top: 8px; }
+.field-help { color: var(--muted); font-size: 12px; line-height: 1.65; overflow-wrap: anywhere; margin: 0 0 12px; }
+#project-serve-help { margin-top: -5px; }
+#run-readiness { margin: 12px 0 0; color: var(--ink); }
 @media (max-width: 650px) {
   .setup-actions { grid-column: 1 / -1; margin-top: 5px; }
 }

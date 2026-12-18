@@ -4,13 +4,19 @@
 
 # PersonaQA
 
-PersonaQA tests web workflows involving different people and roles. It runs real browser actions and checks whether everyone sees the expected business state.
+In approval, procurement and issue-tracking systems, a success message can hide a broken business handoff. A reviewer receives confirmation of an approval. The requester refreshes the page and still sees a pending request. Each role's page can pass its individual tests while the shared transaction remains incomplete. Testing these systems requires checking state transitions across independently authenticated sessions.
 
-Imagine one person requests approval, a reviewer approves it, and an observer confirms the result. The approval should remain visible to the requester after a reload. PersonaQA runs that complete handoff across separate browser sessions, checks the declared business rules and saves enough evidence to reproduce a failure.
+**PersonaQA runs the entire handoff as a real browser test**, with separate Chromium sessions for the participating roles. Take the bundled $120 travel reimbursement workflow as an example.
+
+1. Requester A submits the reimbursement and verifies that it is pending review.
+2. Reviewer B opens the same request, checks its title and amount, then approves it and verifies the confirmation.
+3. Observer O verifies the shared approval status and the number of approved requests. Requester A reloads the page to confirm the decision persists.
+
+In the demo with an injected persistence defect, the reviewer still sees `Approval recorded`. The observer's independent check for `Status: Approved` fails at step 15. PersonaQA captures the failed assertion, the role's screenshot and the steps needed to reproduce the problem. You can run this exact example in the preview below.
 
 ## Quick start
 
-**[Download PersonaQA 0.3.0rc5 for Windows x64 (~191 MB)](https://github.com/Reizen721/PersonaQA/releases/download/v0.3.0rc5/PersonaQA-0.3.0rc5-portable-windows-x64.zip)** · [Release details](https://github.com/Reizen721/PersonaQA/releases/tag/v0.3.0rc5)
+**[Download PersonaQA 0.3.0rc6 for Windows x64 (~193 MB)](https://github.com/Reizen721/PersonaQA/releases/download/v0.3.0rc6/PersonaQA-0.3.0rc6-portable-windows-x64.zip)** · [Release details](https://github.com/Reizen721/PersonaQA/releases/tag/v0.3.0rc6)
 
 Python, Playwright and Chromium come with the portable preview.
 
@@ -60,25 +66,13 @@ Reports are saved under `runs/workbench` by default. Completed workflow runs can
 
 ## Verified results
 
-These are local, controlled tests from the RC5 engineering preview.
-
-| Scenario | Result |
-| --- | --- |
-| Built-in three-role approval workflow | 18/18 steps, 10/10 assertions passed |
-| Approval persistence fault | Detected at observer step 15 |
-| Gitea 28.5.0, real two-role multi-agent handoff | 28/28 steps and 13/13 assertions passed, with 2 live OpenAI responses. Independent HTTP readback confirmed the comments and open issue state. |
-| Full W17 browser regression | 84 runs, 1,329 events, zero differences against the reference histories |
-| Automated tests | 372 passed |
-
-The W17 regression includes intentionally faulty variants. It reproduced the expected distribution of 30 PASS, 51 FAIL and 3 UNKNOWN with zero execution errors.
+The preview was validated with real Chromium sessions, including the built-in approval persistence defect and multi-account handoffs in open-source collaboration software using live OpenAI decisions. The complete 84-run W17 regression reproduced every expected event, including deliberately faulty and inconclusive cases, with zero differences from the reference histories.
 
 ### Research on agent strategies
 
-The product's generic workflow uses the declared order and role-scoped decision mechanism shown above. Earlier experiments separately explored V1–V4 research strategies. V4 tested model-generated role planning, live observation, operation receipts, an independent reviewer and a deterministic checker.
+Earlier controlled experiments compared fixed scripts, prompt-only approaches, single agents and multi-agent strategies V1–V4 on two anonymized web projects and open-source collaboration applications. V4 explored model-generated role planning, live observations, receipts, independent review and deterministic checks. Performance varied by task and strategy. The two anonymized project studies simulated QA roles within a single application user workspace.
 
-In the ZenAnalysis and personal blog benchmarks, V4 passed 4/4 healthy workflows and hit 7/8 seeded probes. The fixed script also passed 4/4 healthy workflows. In the separate Gitea and Vikunja collaboration study, V4 completed 20/24 matched tasks and the single agent completed 24/24. Both completed the eight harder routing tasks, as did a task-specific rule.
-
-These comparisons are task-specific. The ZenAnalysis and blog experiments reused a single user workspace across QA roles. See [the generation-comparison results and conditions](docs/GENERATION_RESULTS.md).
+[Detailed benchmark results and experimental conditions](docs/GENERATION_RESULTS.md)
 
 ## Run from source
 

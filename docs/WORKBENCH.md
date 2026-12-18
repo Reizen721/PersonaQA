@@ -4,7 +4,7 @@ Read the [Quick start](QUICKSTART_RC5.md) ([简体中文](QUICKSTART_RC5.zh-CN.m
 
 ## Windows x64 便携预览版
 
-1. 下载 `PersonaQA-0.3.0rc5-portable-windows-x64.zip`。
+1. 下载 `PersonaQA-0.3.0rc6-portable-windows-x64.zip`。
 2. 完整解压到当前账户可以写入的目录，例如“文档”下的 `PersonaQA` 文件夹。
 3. 双击 `Start-PersonaQA.cmd`，浏览器会自动打开工作台。启动窗口会显示本机访问地址。
 4. 在配置面板确认浏览器可用，选择内置三角色审批演示或 W17 示例开始测试。

@@ -221,6 +221,86 @@ def verify_ui(origin, output):
             expect(page.locator("#project-fields")).to_be_visible()
             page.locator("#ui-language").select_option("en")
             expect(page.locator("html")).to_have_attribute("lang","en")
+            # Exercise first-time setup through the visible form. The model list
+            # is a synthetic browser response, and no inference request is made.
+            page.locator("#setup-config-model").click()
+            expect(page.locator("#model-base-url")).to_have_value("https://api.openai.com/v1")
+            page.route("**/api/config/models",lambda route: route.fulfill(json={"models":["preview-model-a","preview-model-b"]}))
+            dummy="sk-"+"preview_ui_dummy_"*3
+            page.locator("#setup-key").fill(dummy)
+            page.locator("#discover-models").click()
+            expect(page.locator("#model-catalog-field")).to_be_visible()
+            page.locator("#model-catalog").select_option("preview-model-a")
+            expect(page.locator("#model-name")).to_have_value("preview-model-a")
+            page.locator("#key-save").click()
+            expect(page.locator("#setup-key-status")).to_have_text("Configured")
+            expect(page.locator("#setup-key")).to_have_value("")
+            expect(page.locator("#model-key-detail")).to_be_visible()
+            assert not page.locator("#setup-key").evaluate("input => input.required")
+            page.locator("#model-name").fill("preview-model-b")
+            with page.expect_response(lambda response: response.url.endswith("/api/config/model") and response.status==200):
+                page.locator("#key-save").click()
+            expect(page.locator("#setup-model-detail")).to_have_text("OpenAI · preview-model-b")
+            page.unroute("**/api/config/models")
+            page.locator("#workflow-template").click()
+            page.locator("#workflow-strategy").select_option("multi")
+            expect(page.locator("#submit")).to_be_disabled()
+            expect(page.locator("#run-readiness")).to_contain_text("Confirm live model calls")
+            page.locator("#agent-consent").check()
+            expect(page.locator("#run-readiness")).to_contain_text("pricing for the selected model is unknown")
+            page.locator("#unknown-cost").check()
+            expect(page.locator("#submit")).to_be_enabled()
+            page.locator("#workflow-strategy").select_option("script")
+            page.locator("#key-clear").click()
+            expect(page.locator("#setup-key-status")).to_have_text("Not configured")
+            page.locator("#setup-config-model").click()
+            step=page.locator(".workflow-step").nth(2)
+            step.locator("summary").click()
+            secret="preview-private-input-omitted"
+            step.locator(".workflow-sensitive input").check()
+            step.locator(".workflow-value").fill(secret)
+            assert secret not in step.locator("summary").inner_text()
+            step.get_by_role("button",name="Duplicate",exact=True).click()
+            expect(page.locator(".workflow-step")).to_have_count(19)
+            duplicate=page.locator(".workflow-step").nth(3)
+            expect(duplicate.locator(".workflow-value")).to_have_value("")
+            with page.expect_download() as pending:
+                page.locator("#workflow-export").click()
+            draft=output/"draft-workflow.json"
+            pending.value.save_as(draft)
+            raw=draft.read_text("utf-8")
+            assert secret not in raw and dummy not in raw
+            exported=json.loads(raw)["contract"]["workflow"]["steps"]
+            assert all(item["sensitive"] and item["value"]=="" for item in exported[2:4])
+            page.locator("#workflow-reset").click()
+            expect(page.locator("#project-source")).to_have_value("local")
+            expect(page.locator(".workflow-step")).to_have_count(2)
+            page.locator("#workflow-import").set_input_files(draft)
+            expect(page.locator(".workflow-step")).to_have_count(19)
+            expect(page.locator("#run-readiness")).to_contain_text("Re-enter the omitted sensitive input")
+            expect(page.locator("#submit")).to_be_disabled()
+            # Real replay plans list zero-based sensitive-input indexes. The
+            # adjacent username fill must remain populated after import.
+            replay=output/"sensitive-replay-plan.json"
+            replay.write_text(json.dumps({"contract":{"source":"demo","strategy":"script","workflow":{
+                "roles":[{"id":"A","name":"Requester"}],"steps":[
+                    {"role":"A","action":"navigate","target":"/"},
+                    {"role":"A","action":"fill","target":"#username","value":"fictional-user"},
+                    {"role":"A","action":"fill","target":"#password","value":"","sensitive":True},
+                    {"role":"A","action":"expect_text","value":"Ready"}]}},
+                "sensitive_input_steps":[2]}),encoding="utf-8")
+            page.locator("#workflow-import").set_input_files(replay)
+            expect(page.locator(".workflow-step")).to_have_count(4)
+            username=page.locator(".workflow-step").nth(1)
+            password=page.locator(".workflow-step").nth(2)
+            expect(username.locator(".workflow-value")).to_have_value("fictional-user")
+            expect(username.locator(".workflow-value")).to_have_attribute("type","text")
+            expect(password.locator(".workflow-value")).to_have_attribute("type","password")
+            expect(password.locator(".workflow-value")).to_have_value("")
+            password.locator(".workflow-value").fill("fictional-password")
+            expect(page.locator("#submit")).to_be_enabled()
+            page.locator("#workflow-reset").click()
+            expect(page.locator("#run-readiness")).to_contain_text("absolute local project directory")
             page.locator("#theme-toggle").click()
             expect(page.locator("html")).to_have_attribute("data-theme","dark")
             page.screenshot(path=output/"05-english-dark-project.png",full_page=True)
@@ -270,7 +350,10 @@ def verify_ui(origin, output):
                                                  "comparison_methods":9,"page_errors":errors,
                                                  "languages":["zh-CN","zh-Hant","en"],
                                                  "themes":["light","dark"],"visual_preferences_persisted":True,
-                                                 "project_form":True,"agent_requires_model":True,"about":True},indent=2),
+                                                 "project_form":True,"agent_requires_model":True,"about":True,
+                                                 "model_catalog_ui_mock":True,"saved_session_key_reuse":True,
+                                                 "live_call_readiness":True,"draft_export_and_import":True,
+                                                 "sensitive_draft_inputs_omitted":True,"duplicate_and_reset_workflow":True},indent=2),
                                       encoding="utf-8")
 
 
@@ -278,7 +361,7 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--archive",type=Path)
     parser.add_argument("--output",type=Path,required=True)
-    parser.add_argument("--version",default="0.3.0rc5")
+    parser.add_argument("--version",default="0.3.0rc6")
     parser.add_argument("--visual-origin")
     parser.add_argument("--full",action="store_true")
     args=parser.parse_args()

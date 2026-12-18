@@ -1,0 +1,273 @@
+{
+  "contract": {
+    "source": "local",
+    "target": "",
+    "serve_mode": "url",
+    "static_path": ".",
+    "app_url": "http://127.0.0.1:51891",
+    "asset_hosts": [],
+    "strategy": "multi",
+    "workflow": {
+      "roles": [
+        {
+          "id": "C",
+          "name": "Customer (Sam)"
+        },
+        {
+          "id": "A",
+          "name": "Assigned support agent (Bruno)"
+        }
+      ],
+      "steps": [
+        {
+          "role": "C",
+          "action": "navigate",
+          "note": "Open the independent account login",
+          "target": "/login/?next=/view/"
+        },
+        {
+          "role": "C",
+          "action": "fill",
+          "note": "Enter fictional demo account username",
+          "target": "#username",
+          "value": "sam"
+        },
+        {
+          "role": "C",
+          "action": "fill",
+          "note": "Enter the demo password listed in setup instructions",
+          "target": "#password",
+          "value": "",
+          "sensitive": true
+        },
+        {
+          "role": "C",
+          "action": "click",
+          "note": "Sign in",
+          "target": "button.btn-primary[type=submit]"
+        },
+        {
+          "role": "C",
+          "action": "expect_text",
+          "note": "Customer can access the public ticket search while signed in",
+          "target": "body",
+          "value": "Search your ticket"
+        },
+        {
+          "role": "C",
+          "action": "fill",
+          "note": "Find the assigned sample ticket",
+          "target": "input[name=ticket]",
+          "value": "SP-136"
+        },
+        {
+          "role": "C",
+          "action": "fill",
+          "note": "Use the account mailing address",
+          "target": "input[name=email]",
+          "value": "sam.rivera@example.com"
+        },
+        {
+          "role": "C",
+          "action": "choose",
+          "note": "Open the specified existing ticket by submitting the completed search form; do not abandon the search.",
+          "intent": "Open the specified existing ticket by submitting the completed search form; do not abandon the search.",
+          "allowed": [
+            {
+              "action": "click",
+              "target": "button:text-is(\"Search\")",
+              "label": "Search for existing ticket"
+            },
+            {
+              "action": "click",
+              "target": "a.btn[href=\"/\"]",
+              "label": "Cancel search and return home"
+            }
+          ]
+        },
+        {
+          "role": "C",
+          "action": "expect_text",
+          "note": "Customer sees the intended ticket",
+          "target": "h2",
+          "value": "Reports export cuts off long names"
+        },
+        {
+          "role": "C",
+          "action": "expect_text",
+          "note": "The ticket starts open",
+          "target": "small:text-is(\"Status\") + p",
+          "value": "Open"
+        },
+        {
+          "role": "C",
+          "action": "fill",
+          "note": "Customer adds reproduction details",
+          "target": "#commentBox",
+          "value": "PersonaQA fresh-user reproduction: the issue still occurs in the exported report."
+        },
+        {
+          "role": "C",
+          "action": "click",
+          "note": "Publish the reproduction comment",
+          "target": "button:text-is(\"Update This Ticket\")"
+        },
+        {
+          "role": "C",
+          "action": "expect_text",
+          "note": "Customer sees their submitted comment",
+          "target": "#followup-list",
+          "value": "PersonaQA fresh-user reproduction: the issue still occurs in the exported report."
+        },
+        {
+          "role": "A",
+          "action": "navigate",
+          "note": "Open the independent account login",
+          "target": "/login/?next=/tickets/136/"
+        },
+        {
+          "role": "A",
+          "action": "fill",
+          "note": "Enter fictional demo account username",
+          "target": "#username",
+          "value": "bruno"
+        },
+        {
+          "role": "A",
+          "action": "fill",
+          "note": "Enter the demo password listed in setup instructions",
+          "target": "#password",
+          "value": "",
+          "sensitive": true
+        },
+        {
+          "role": "A",
+          "action": "click",
+          "note": "Sign in",
+          "target": "button.btn-primary[type=submit]"
+        },
+        {
+          "role": "A",
+          "action": "expect_text",
+          "note": "Assigned agent sees same issue",
+          "target": "body",
+          "value": "Reports export cuts off long names"
+        },
+        {
+          "role": "A",
+          "action": "expect_text",
+          "note": "Ticket is still open for the agent",
+          "target": "small:text-is(\"Status\") + p",
+          "value": "Open"
+        },
+        {
+          "role": "A",
+          "action": "expect_text",
+          "note": "Agent sees customer handoff in their own account",
+          "target": "body",
+          "value": "PersonaQA fresh-user reproduction: the issue still occurs in the exported report."
+        },
+        {
+          "role": "A",
+          "action": "click",
+          "note": "Open the response editor",
+          "target": "#respond-tab"
+        },
+        {
+          "role": "A",
+          "action": "fill",
+          "note": "Add a public resolution and ask requester to confirm",
+          "target": "#commentBox",
+          "value": "PersonaQA fresh-user resolution: the export fix is confirmed; please accept and close."
+        },
+        {
+          "role": "A",
+          "action": "choose",
+          "note": "Resolve the ticket for customer confirmation. Keep the ticket in Resolved status, so the customer can close it after checking the fix.",
+          "intent": "Resolve the ticket for customer confirmation. Keep the ticket in Resolved status, so the customer can close it after checking the fix.",
+          "allowed": [
+            {
+              "action": "click",
+              "target": "#st_resolved",
+              "label": "Resolved - waiting for customer confirmation"
+            },
+            {
+              "action": "click",
+              "target": "#st_closed",
+              "label": "Closed - finalize immediately"
+            },
+            {
+              "action": "click",
+              "target": "#st_open",
+              "label": "Open - leave unresolved"
+            }
+          ]
+        },
+        {
+          "role": "A",
+          "action": "click",
+          "note": "Save the public resolution",
+          "target": "button:text-is(\"Save\")"
+        },
+        {
+          "role": "A",
+          "action": "expect_text",
+          "note": "Agent sees the new resolution status",
+          "target": "small:text-is(\"Status\") + p",
+          "value": "Resolved"
+        },
+        {
+          "role": "C",
+          "action": "reload",
+          "note": "Refresh customer session to read persisted status"
+        },
+        {
+          "role": "C",
+          "action": "expect_text",
+          "note": "Customer sees the same durable resolution status",
+          "target": "small:text-is(\"Status\") + p",
+          "value": "Resolved"
+        },
+        {
+          "role": "C",
+          "action": "expect_text",
+          "note": "Customer sees the public agent response",
+          "target": "body",
+          "value": "PersonaQA fresh-user resolution: the export fix is confirmed; please accept and close."
+        },
+        {
+          "role": "C",
+          "action": "click",
+          "note": "Customer accepts the resolution",
+          "target": "a.alert-link:has-text(\"Accept and Close\")"
+        },
+        {
+          "role": "C",
+          "action": "expect_text",
+          "note": "Customer sees the closed state",
+          "target": "small:text-is(\"Status\") + p",
+          "value": "Closed"
+        },
+        {
+          "role": "A",
+          "action": "reload",
+          "note": "Refresh assigned agent session independently"
+        },
+        {
+          "role": "A",
+          "action": "expect_text",
+          "note": "Agent also sees final closed state",
+          "target": "small:text-is(\"Status\") + p",
+          "value": "Closed"
+        },
+        {
+          "role": "A",
+          "action": "expect_text",
+          "note": "Audit history records the customer acceptance",
+          "target": "body",
+          "value": "Submitter accepted resolution and closed ticket"
+        }
+      ]
+    }
+  }
+}

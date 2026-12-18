@@ -1,8 +1,8 @@
 # PersonaQA User Guide
 
-[English README](../README.md) · [简体中文指南](USER_GUIDE.zh-CN.md) · [繁體中文指南](USER_GUIDE.zh-TW.md) · [Quick start](QUICKSTART_RC5.md) · [Download 0.3.0rc5](https://github.com/Reizen721/PersonaQA/releases/tag/v0.3.0rc5)
+[English README](../README.md) · [简体中文指南](USER_GUIDE.zh-CN.md) · [繁體中文指南](USER_GUIDE.zh-TW.md) · [Quick start](QUICKSTART_RC5.md) · [Download 0.3.0rc6](https://github.com/Reizen721/PersonaQA/releases/tag/v0.3.0rc6)
 
-This guide covers the PersonaQA 0.3.0rc5 Windows x64 portable preview using the English interface. Start with the local approval demo, then try your own web project. Learn to read a failure report before connecting your own business workflow and model.
+This guide covers the PersonaQA 0.3.0rc6 Windows x64 portable preview using the English interface. Start with the local approval demo, then try your own web project. Learn to read a failure report before connecting your own business workflow and model.
 
 ## Contents
 
@@ -19,8 +19,8 @@ This guide covers the PersonaQA 0.3.0rc5 Windows x64 portable preview using the 
 
 ## 1. Installation and first launch
 
-1. Open the [0.3.0rc5 release page](https://github.com/Reizen721/PersonaQA/releases/tag/v0.3.0rc5), expand **Assets**, and download `PersonaQA-0.3.0rc5-portable-windows-x64.zip` (approximately 191 MB).
-2. **Extract the entire ZIP** into a local directory where your account can write files, such as `D:\Tools\PersonaQA-rc5`. Preserve the package's directory structure and files. Launching the script directly from a ZIP preview window can prevent it from finding bundled dependencies.
+1. Open the [0.3.0rc6 release page](https://github.com/Reizen721/PersonaQA/releases/tag/v0.3.0rc6), expand **Assets**, and download `PersonaQA-0.3.0rc6-portable-windows-x64.zip` (approximately 193 MB).
+2. **Extract the entire ZIP** into a local directory where your account can write files, such as `D:\Tools\PersonaQA-rc6`. Preserve the package's directory structure and files. Launching the script directly from a ZIP preview window can prevent it from finding bundled dependencies.
 3. Double-click `Start-PersonaQA.cmd` in the extracted directory. The portable package includes Python, Playwright and Chromium. The built-in fixed workflow runs without additional installations or an API key.
 4. The workbench opens in your browser. Keep the launcher's command window running while you use it. If the browser fails to open automatically, copy the `http://127.0.0.1:port/` address shown in the command window and open it yourself. The port may change between launches.
 5. Wait for **Console connected** in the lower-left corner. Select **English**, **简体中文** or **繁體中文** in the upper-right corner and choose **Dark** or **Light** to switch themes. Your preferences are saved with the local workbench data.
@@ -80,7 +80,7 @@ Fixed workflows, fixed regression, rule-based exploration and deterministic brow
 1. In **Run tests**, click **Configure model** under **Quick start**.
 2. Select the **Provider** in the expanded **Model connection** panel.
 3. Enter the **API base URL** and **API key**. For official providers, keep the default endpoint. For a compatible service, use its actual base URL.
-4. Enter the provider's exact **Model ID**, if known. Alternatively, complete the provider, address and key fields, click **List models**, and select a returned model or enter the ID manually. Some compatible services have no model catalog endpoint. Their valid model IDs can still be entered manually.
+4. Enter the provider's exact **Model ID**, if known. Alternatively, complete the provider, address and key fields, click **List models**, and choose an entry under **Choose from returned models**. It fills the **Model ID** field. Some compatible services have no model catalog endpoint. Their valid model IDs can still be entered manually.
 5. Click **Save connection**. The interface displays **Configured** and the model name, and agent strategies become available. Saving validates the local configuration format without making an inference call. Confirm the endpoint, model and permissions with a small test job.
 
 ![English model connection panel with an empty API key](assets/en/model.png)
@@ -94,7 +94,7 @@ Fixed workflows, fixed regression, rule-based exploration and deterministic brow
 
 Enter the API base URL, omitting the inference method path and API credentials. Use HTTPS for remote services or loopback HTTP for a local compatible service. OpenAI, Anthropic and Google Gemini require API keys. For OpenAI-compatible services, use their own authentication requirements or leave the key empty when the local service permits unauthenticated access.
 
-**List models** queries the model catalog endpoint without running inference. The key is retained in the current service session only. You must configure it again after clicking **Clear connection** or stopping the launcher. The connection remains locked until queued or running live-model jobs finish or are canceled.
+**List models** queries the model catalog endpoint without running inference. The key is retained in the current service session only. If you change the model while keeping the same provider and endpoint, the key field can remain blank to reuse the saved session key. You must configure it again after clicking **Clear connection** or stopping the launcher. The connection remains locked until queued or running live-model jobs finish or are canceled.
 
 ### 3.2 Confirm this run's live-model settings
 
@@ -155,7 +155,7 @@ Use this mode for scenarios involving several users who need to observe the same
 
 ### 5.1 Define roles
 
-1. Set **Test objective** to **Multi-role business workflow**.
+1. Set **Test objective** to **Multi-role business workflow**. Click **New blank workflow (clears steps)** to begin a new contract, or use **Import workflow JSON** to load a saved one.
 2. In **Roles (isolated sessions)**, rename the existing roles, for example A as Requester, B as Reviewer and C as Observer. Click **＋ Add role** to add another role.
 3. Assign at least one action or assertion step to each role. A role referenced by a step can be removed after you reassign or remove those steps.
 
@@ -163,7 +163,7 @@ Role names identify responsibilities and handoffs. For a website that requires l
 
 ### 5.2 Enter actions and assertions in order
 
-Expand the corresponding steps under **Actions and assertions (in order)**. Click **＋ Add step** to append steps and use **Move up**, **Move down** or **Remove** to arrange the sequence. Complete **Role** and **Action or assertion** for every step.
+Expand the corresponding steps under **Actions and assertions (in order)**. Click **＋ Add step** to append steps and use **Move up**, **Move down** or **Remove** to arrange the sequence. **Duplicate** creates a copy of one step for editing, which is useful for repeated login flows. Complete **Role** and **Action or assertion** for every step.
 
 | Step type | Input and examples |
 | --- | --- |
@@ -223,6 +223,8 @@ All strategies preserve the same deterministic assertions. Models select from th
 In a **Fill text** step, select **Sensitive input · this job only** for passwords and other dedicated test-account secrets. The input field masks the value. PersonaQA submits it with the current job and retains it in the session only. After successful submission, the editor clears sensitive inputs. Screenshots of sensitive-input steps are omitted.
 
 Re-enter these values each time you execute the workflow. After importing a replay file, fill in the omitted sensitive inputs before starting another test. Keep secrets out of role names, step notes, candidate labels and expected text. Reports and page screenshots contain test data, so review the evidence for private content before sharing it.
+
+Click **Save workflow JSON** to download your current editable workflow before running it. The downloaded contract omits the values of correctly marked sensitive inputs. Click **Import workflow JSON** to resume editing it later, and re-enter the omitted inputs before submitting a test.
 
 ### 5.5 Submit the workflow and inspect the result
 

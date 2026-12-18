@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 ROOT=Path(__file__).resolve().parents[1]
-VERSION="0.3.0rc5"
+VERSION="0.3.0rc6"
 PYTHON_VERSION="3.12.10"
 PYTHON_EMBED_SHA256="4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3"
 PYTHON_EMBED_URL=f"https://www.python.org/ftp/python/{PYTHON_VERSION}/python-{PYTHON_VERSION}-embed-amd64.zip"
@@ -34,6 +34,7 @@ def documentation_paths(root):
     names = [
         "README.md", "README.zh-CN.md", "README.zh-TW.md",
         "docs/WORKBENCH.md", "docs/GENERATION_RESULTS.md",
+        "docs/PREVIEW_RC6_REVIEW.md",
         "docs/workbench.png", "docs/workbench-preview.png",
         "docs/workbench-comparison.png", "docs/workflow.csv",
         "docs/probe.csv", "docs/generation-summary.json",
@@ -45,6 +46,9 @@ def documentation_paths(root):
         folder = root / "docs" / "assets" / language
         paths.extend(path.relative_to(root) for path in sorted(folder.glob("*"))
                      if path.is_file() and path.suffix in (".png", ".svg"))
+    examples = root / "docs" / "examples"
+    paths.extend(path.relative_to(root) for path in sorted(examples.glob("*"))
+                 if path.is_file() and path.suffix in (".json", ".md"))
     return paths
 
 
