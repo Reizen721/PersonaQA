@@ -18,9 +18,9 @@ The AI can decide what to do. The recorded browser state and test rules decide w
 
 ## Download the Windows preview
 
-The current preview is **0.3.0rc3**. It bundles Python, Playwright and Chromium for Windows x64.
+The current preview is **0.3.0rc4**. It bundles Python, Playwright and Chromium for Windows x64.
 
-1. Download the ZIP from the [preview release](https://github.com/Reizen721/PersonaQA/releases/tag/v0.3.0rc3).
+1. Download the ZIP from the [preview release](https://github.com/Reizen721/PersonaQA/releases/tag/v0.3.0rc4).
 2. Extract the whole folder to a location where you can write files.
 3. Double-click `Start-PersonaQA.cmd`. Keep the launcher open while you use the workbench.
 4. Check the browser in the setup panel and run the built-in example.

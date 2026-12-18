@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 ROOT=Path(__file__).resolve().parents[1]
-VERSION="0.3.0rc3"
+VERSION="0.3.0rc4"
 PYTHON_VERSION="3.12.10"
 PYTHON_EMBED_SHA256="4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3"
 PYTHON_EMBED_URL=f"https://www.python.org/ftp/python/{PYTHON_VERSION}/python-{PYTHON_VERSION}-embed-amd64.zip"

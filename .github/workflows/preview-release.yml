@@ -10,7 +10,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: personaqa-preview-rc3
+  group: personaqa-preview-rc4
   cancel-in-progress: false
 
 jobs:
@@ -36,27 +36,29 @@ jobs:
       - name: Build portable Windows x64 archive
         run: python tools/build_workbench_release.py --source artifacts/preview-build/source --dist dist/preview-ci --portable
       - name: Exercise downloaded-package experience
-        run: python tools/verify_preview_bundle.py --archive dist/preview-ci/PersonaQA-0.3.0rc3-portable-windows-x64.zip --output artifacts/preview-verification --full
+        run: python tools/verify_preview_bundle.py --archive dist/preview-ci/PersonaQA-0.3.0rc4-portable-windows-x64.zip --output artifacts/preview-verification --full
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: personaqa-portable-preview
+          name: personaqa-portable-preview-rc4
           if-no-files-found: warn
           path: |
-            dist/preview-ci/PersonaQA-0.3.0rc3-portable-windows-x64.zip
-            dist/preview-ci/PersonaQA-0.3.0rc3-portable-windows-x64.zip.sha256
+            dist/preview-ci/PersonaQA-0.3.0rc4-portable-windows-x64.zip
+            dist/preview-ci/PersonaQA-0.3.0rc4-portable-windows-x64.zip.sha256
+            dist/preview-ci/personaqa-0.3.0rc4-py3-none-any.whl
             dist/preview-ci/release.json
             artifacts/preview-verification/verification.json
+            artifacts/preview-verification/ui
       - name: Publish verified prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         shell: pwsh
         run: |
-          $tag = 'v0.3.0rc3'
-          $archive = 'dist/preview-ci/PersonaQA-0.3.0rc3-portable-windows-x64.zip'
+          $tag = 'v0.3.0rc4'
+          $archive = 'dist/preview-ci/PersonaQA-0.3.0rc4-portable-windows-x64.zip'
           if (-not (Test-Path -LiteralPath $archive)) { throw 'Portable archive missing' }
           gh release view $tag --repo $env:GITHUB_REPOSITORY 2>$null
           if ($LASTEXITCODE -eq 0) { throw 'This prerelease already exists. Preserve it and use a new version for another release.' }
-          $notes = 'Portable Windows x64 preview. Extract the ZIP and double-click Start-PersonaQA.cmd. Python and Chromium are included. Use the local workbench to verify the browser, optionally configure a session API key, then start a built-in W17 test. This release includes live execution progress and a module activity view. Built-in W17 and replay are available in the portable package; optional web-application research needs a prepared source checkout.'
-          gh release create $tag $archive "$archive.sha256" 'dist/preview-ci/release.json' 'artifacts/preview-verification/verification.json' --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'PersonaQA 0.3.0rc3 Preview' --prerelease --notes $notes
+          $notes = 'Portable Windows x64 preview with the redesigned workbench. Extract the ZIP and double-click Start-PersonaQA.cmd. Python and Chromium are included. Verify the browser, optionally configure a session API key, then start a built-in W17 test. The workbench includes live execution progress, animated module activity, evidence and comparison results. Optional web-application research needs a prepared source checkout.'
+          gh release create $tag $archive "$archive.sha256" 'dist/preview-ci/personaqa-0.3.0rc4-py3-none-any.whl' 'dist/preview-ci/release.json' 'artifacts/preview-verification/verification.json' --repo $env:GITHUB_REPOSITORY --target $env:GITHUB_SHA --title 'PersonaQA 0.3.0rc4 Preview' --prerelease --notes $notes
           if ($LASTEXITCODE -ne 0) { throw 'Prerelease publication failed' }

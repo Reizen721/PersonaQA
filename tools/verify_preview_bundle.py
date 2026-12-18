@@ -56,7 +56,7 @@ def await_job(origin, job, timeout=180):
     raise TimeoutError("Preview job did not finish.")
 
 
-def verify_launcher(root, output):
+def verify_launcher(root, output, version):
     """Launch the actual .cmd, use the local API, and verify evidence and replay."""
     process=subprocess.Popen(["cmd.exe","/d","/c","Start-PersonaQA.cmd","--no-open"],
                              cwd=root,env=launcher_env(),stdout=subprocess.PIPE,stderr=subprocess.STDOUT,
@@ -87,7 +87,7 @@ def verify_launcher(root, output):
             page=response.read().decode("utf-8")
         token=re.search(r'<meta name="workbench-token" content="([^"]+)">',page).group(1)
         config=api(origin,"/api/config")
-        assert config["app"]=="PersonaQA" and config["version"]=="0.3.0rc3"
+        assert config["app"]=="PersonaQA" and config["version"]==version
         assert len(config["cases"])==28 and not config["research_available"] and not config["key_available"]
         archived=api(origin,"/api/comparisons")
         assert {item["name"]:item["rows"] for item in archived}=={
@@ -118,26 +118,92 @@ def verify_launcher(root, output):
         assert replay["state"]=="completed",replay
         jobs=root/"runs"/"workbench"
         assert json.loads((jobs/replay["id"]/"evidence"/"replay.json").read_text("utf-8"))["status"]=="REPRODUCED"
+        mock_runs={}
+        mock_progress={}
+        for controller in ("single","multi"):
+            explore,observed=await_job(origin,api(origin,"/api/jobs",{
+                "kind":"case","mode":"explore","case":"base","controller":controller,"provider":"mock"},token))
+            manifest=json.loads((jobs/explore["id"]/"evidence"/"manifest.json").read_text("utf-8"))
+            assert explore["state"]=="completed" and manifest["verdict"]=="PASS",manifest
+            assert manifest["engine"]=="browser" and manifest["provider"]=="mock" and manifest["browser_closed"]
+            assert manifest["model_calls"]==manifest["model_responses"]==manifest["charged_micros"]==0
+            mock_runs[controller]={key:manifest[key] for key in (
+                "engine","provider","controller","verdict","observations","model_calls","charged_micros")}
+            mock_progress[controller]=observed
         for entry in jobs.rglob("*"):
             if entry.is_file() and entry.suffix in (".json",".jsonl",".log"):
                 assert dummy.encode() not in entry.read_bytes(),entry
         shutil.copytree(jobs,output/"workbench",ignore=shutil.ignore_patterns(".workbench.lock",".workbench-address.json"))
         (output/"progress.json").write_text(json.dumps({"doctor":doctor_progress,"case":run_progress,
-                                                      "replay":replay_progress},ensure_ascii=False,indent=2),encoding="utf-8")
+                                                      "replay":replay_progress,"mock":mock_progress},ensure_ascii=False,indent=2),encoding="utf-8")
+        visual_env=launcher_env()
+        visual_env["PLAYWRIGHT_BROWSERS_PATH"]=str(root/"browsers")
+        subprocess.run([root/"runtime"/"python.exe","-B",str(Path(__file__).resolve()),
+                        "--visual-origin",origin,"--output",str(output/"ui")],
+                       cwd=root,env=visual_env,check=True,timeout=90)
         return {"doctor":doctor["state"],"case":run["summary"],"replay":replay["state"],
                 "single_instance":True,"credential_session_only":True,
-                "archived_comparisons":{item["name"]:item["rows"] for item in archived}}
+                "archived_comparisons":{item["name"]:item["rows"] for item in archived},
+                "mock_exploration":mock_runs,
+                "visual":json.loads((output/"ui"/"checks.json").read_text("utf-8"))}
     finally:
         if process.poll() is None:
             subprocess.run(["taskkill","/PID",str(process.pid),"/T","/F"],capture_output=True,timeout=20)
 
 
+def verify_ui(origin, output):
+    """Use the bundled browser to exercise the actual desktop and mobile UI."""
+    from playwright.sync_api import expect, sync_playwright
+
+    output.mkdir(parents=True,exist_ok=True)
+    errors=[]
+    with sync_playwright() as playwright:
+        browser=playwright.chromium.launch(headless=True)
+        try:
+            page=browser.new_page(viewport={"width":1440,"height":1000},device_scale_factor=1)
+            page.on("pageerror",lambda error: errors.append(str(error)))
+            page.goto(origin)
+            expect(page.locator("#setup-browser-status")).to_have_text("已验证",timeout=15000)
+            expect(page.locator("#setup-example")).to_be_enabled()
+            page.screenshot(path=output/"01-setup.png",full_page=True)
+            page.locator('[data-page="comparison"]').click()
+            expect(page.locator("#comparison-page")).to_be_visible()
+            archived_option=page.locator('#comparison-batch option[value^="generations-sol-final"]')
+            expect(archived_option).to_have_count(1,timeout=10000)
+            page.locator("#comparison-batch").select_option(value=archived_option.get_attribute("value"))
+            expect(page.locator("#comparison-rows tr")).to_have_count(9,timeout=10000)
+            page.screenshot(path=output/"02-comparison.png",full_page=True)
+            page.locator('[data-page="history"]').click()
+            expect(page.locator("#history-page")).to_be_visible()
+            page.screenshot(path=output/"03-history.png",full_page=True)
+            mobile=browser.new_page(viewport={"width":375,"height":820},device_scale_factor=1,
+                                    reduced_motion="reduce",is_mobile=True,has_touch=True)
+            mobile.on("pageerror",lambda error: errors.append(str(error)))
+            mobile.goto(origin)
+            expect(mobile.locator("#setup-browser-status")).to_have_text("已验证",timeout=15000)
+            assert mobile.evaluate("document.documentElement.scrollWidth <= window.innerWidth"),"Mobile page overflows horizontally"
+            mobile.screenshot(path=output/"04-mobile.png",full_page=True)
+            assert not errors,errors
+        finally:
+            browser.close()
+    (output/"checks.json").write_text(json.dumps({"status":"PASS","desktop":True,"mobile":True,
+                                                 "comparison_methods":9,"page_errors":errors},indent=2),
+                                      encoding="utf-8")
+
+
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument("--archive",type=Path,required=True)
+    parser.add_argument("--archive",type=Path)
     parser.add_argument("--output",type=Path,required=True)
+    parser.add_argument("--version",default="0.3.0rc4")
+    parser.add_argument("--visual-origin")
     parser.add_argument("--full",action="store_true")
     args=parser.parse_args()
+    if args.visual_origin:
+        verify_ui(args.visual_origin,args.output.resolve())
+        return
+    if not args.archive:
+        parser.error("--archive is required")
     archive=args.archive.resolve()
     output=args.output.resolve()
     output.mkdir(parents=True)
@@ -147,7 +213,7 @@ def main():
         unpack(archive,root)
         python=root/"runtime"/"python.exe"
         assert python.is_file() and (root/"browsers").is_dir()
-        result=verify_launcher(root,output)
+        result=verify_launcher(root,output,args.version)
         if args.full:
             env=launcher_env()
             env["PLAYWRIGHT_BROWSERS_PATH"]=str(root/"browsers")

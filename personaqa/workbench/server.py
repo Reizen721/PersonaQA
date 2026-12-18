@@ -7,6 +7,7 @@ import mimetypes
 import os
 import re
 import secrets
+import sys
 import time
 import webbrowser
 from contextlib import contextmanager
@@ -90,6 +91,11 @@ class Server(ThreadingHTTPServer):
         self.jobs=jobs
         self.token=secrets.token_hex(24)
         self.origin=f"http://127.0.0.1:{self.server_port}"
+
+    def handle_error(self, request, client_address):
+        if isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError, ConnectionAbortedError)):
+            return
+        super().handle_error(request, client_address)
 
 
 class Handler(BaseHTTPRequestHandler):

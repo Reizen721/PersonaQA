@@ -60,8 +60,8 @@ function updateSetup(){
   const ready=browser.available===true&&!checking,failed=browser.available===false||browser.state==="error";
   setupStatus("setup-browser-status",checking?"检查中":ready?"已验证":failed?"需处理":"待检查",
     checking?"active":ready?"ready":failed?"warn":"");
-  text("setup-browser-detail",checking?"正在等待浏览器自检结果。":ready?
-    "Chromium "+(browser.browser_version||"")+" · "+date(browser.checked)+" 验证成功。":
+  text("setup-browser-detail",checking?"等待浏览器自检结果。":ready?
+    "Chromium "+(browser.browser_version||"")+" · "+date(browser.checked):
     browser.detail||"运行环境自检，确认浏览器可以正常启动。");
   $("setup-doctor").disabled=submitting||checking;
   const example=jobs.find(j=>j.spec.kind==="case"&&j.spec.case==="base"&&j.spec.mode==="reference");
@@ -74,8 +74,8 @@ function updateSetup(){
   visible("key-clear",config.key_available);
   setupStatus("setup-research-status",config.research_available?"已就绪":"待准备",config.research_available?"ready":"");
   text("setup-research-detail",config.research_available?
-    "固定版本与静态镜像可用。可启动两项目的策略对照实验。":
-    "需要按 README 准备项目快照及静态镜像。本地 W17 测试无需此配置。");
+    "项目快照与静态镜像已准备。":
+    "按 README 准备项目快照及静态镜像。");
   text("setup-research",config.research_available?"开始策略实验":"查看实验设置");
   text("setup-summary",ready?"本地环境已就绪":checking?"正在检查环境":"建议先进行环境自检");
   text("stat-research",config.research_available?"已就绪":"待准备");
@@ -147,7 +147,7 @@ function showMeter(meter,job){
 function ensureRuntime(host){
   if(host.runtimeView)return host.runtimeView;
   const heading=node("h3","执行架构与进度"),subtitle=node("div",undefined,"runtime-subtitle");
-  const source=node("span",undefined,"runtime-source"),badge=node("span",undefined,"chip");
+  const source=node("span",undefined,"runtime-source"),badge=node("span",undefined,"runtime-state");
   const mode=node("div",undefined,"runtime-mode"),phase=node("div",undefined,"runtime-phase");
   const frame=node("div",undefined,"runtime-frame"),grid=node("div",undefined,"runtime-node-grid");
   const observation=node("div",undefined,"runtime-observation"),cards={};
@@ -170,7 +170,7 @@ function ensureRuntime(host){
   }
   cards.browser.card.append(roles);
   host.append(frame);
-  const meter=makeMeter(host);const note=node("p",undefined,"runtime-footnote");host.append(note);
+  const meter=makeMeter(frame);const note=node("p",undefined,"runtime-footnote");host.append(note);
   host.runtimeView={heading,subtitle,source,badge,mode,phase,cards,roles,roleChips,observation,meter,note};
   return host.runtimeView;
 }
@@ -179,10 +179,12 @@ function drawRuntime(host,job,selection){
   const running=job?.state==="running";
   const states=Object.fromEntries((runtime?.modules||[]).map(m=>[m.id,m.state]));
   host.dataset.running=String(!!running);
-  view.heading.textContent=job?"执行架构与进度":"执行流程预览";
-  view.subtitle.textContent=job?title(job):"选择策略后查看模块关系";
+  view.heading.textContent=job?"执行架构与进度":"执行架构";
+  view.subtitle.textContent=job&&host.id==="run-runtime"?title(job):"";
+  view.subtitle.hidden=!view.subtitle.textContent;
   view.source.textContent=runtime?"状态来源："+(sourceNames[runtime.source]||"任务记录"):"";
-  view.badge.textContent=job?(statusLabels[job.state]||job.state):"尚未运行";
+  view.badge.textContent=job?(statusLabels[job.state]||job.state):"流程预览";
+  view.badge.dataset.state=job?.state||"preview";
   view.mode.textContent=strategyName(s);
   view.phase.textContent=runtime?.label||(job?running?"等待任务进度回执。":statusLabels[job.state]||job.state:"提交后显示真实执行进度");
   for(const [id,entry] of Object.entries(view.cards)){
@@ -201,23 +203,21 @@ function drawRuntime(host,job,selection){
     chip.classList.toggle("observed",running&&runtime?.active_role===id);
   }
   const messages=[],p=progress?.current;
-  if(w17&&p?.case)messages.push("场景 "+p.case+(p.attempt?" · 第 "+p.attempt+" 轮":""));
-  if(w17&&runtime?.active_role)messages.push("最近观察角色 "+runtime.active_role);
-  if(w17&&p?.step)messages.push("最近检查点 "+p.step+(p.tick!==null&&p.tick!==undefined?" · 事件 "+p.tick:""));
-  if(w17&&runtime?.observations>0)messages.push("已读取 "+runtime.observations+" 条观察"+
-    (runtime.planned_observations?" · 参考检查点 "+runtime.planned_observations+" 个":""));
-  view.observation.textContent=messages.join("　|　");
+  if(w17&&p?.case)messages.push(["当前场景",p.case+(p.attempt?" · 第 "+p.attempt+" 轮":"")]);
+  if(w17&&runtime?.active_role)messages.push(["最近观察角色",runtime.active_role]);
+  if(w17&&p?.step)messages.push(["最近检查点",p.step+(p.tick!==null&&p.tick!==undefined?" · 事件 "+p.tick:"")]);
+  if(w17&&runtime?.observations>0)messages.push(["已读取观察",runtime.observations+" 条"+
+    (runtime.planned_observations?" · 参考 "+runtime.planned_observations+" 个检查点":"")]);
+  view.observation.replaceChildren(...messages.map(([label,value])=>
+    append(node("div",undefined,"observation-field"),node("span",label),node("b",value))));
   view.observation.hidden=!messages.length;
   showMeter(view.meter,job);
-  view.note.textContent=job?runtime?"高亮表示当前有回执的执行阶段。进度按已记录的轮次或自检项统计。":
-    "此记录暂无模块进度回执。":"运行后会高亮已进入的阶段，并展示可核验的轮次进度。";
+  view.note.textContent=job?runtime?"高亮依据已进入的执行阶段，进度按实际回执统计。":
+    "此记录暂无模块进度回执。":"从角色操作到独立验收，状态随实际执行证据更新。";
 }
 function drawRunRuntime(){
-  const host=$("run-runtime"),grid=document.querySelector(".run-grid");
+  const host=$("run-runtime");
   const job=jobs.find(j=>j.state==="running")||jobs.find(j=>j.state==="queued");
-  host.classList.toggle("runtime-live-top",!!job);
-  if(job&&host.nextElementSibling!==grid)grid.before(host);
-  if(!job&&grid.nextElementSibling!==host)grid.after(host);
   drawRuntime(host,job,spec());
 }
 function page(name) {
@@ -281,7 +281,7 @@ async function submit(data){
   submitting=true;updateForm();visible("run-error",false);
   try{
     const job=await api("/api/jobs",data);
-    chosen=job.id;notice("测试已加入队列。");await refresh();page("history");
+    chosen=job.id;$("state-filter").value="all";notice("测试已加入队列。");await refresh();page("history");
   }catch(e){text("run-error",e.message);visible("run-error",true);notice(e.message);}
   finally{submitting=false;updateForm();}
 }
@@ -291,25 +291,27 @@ function drawLatest(){
   el.className="";el.replaceChildren();
   for(const job of jobs.slice(0,4)){
     const row=node("div",undefined,"latest-job");
-    append(row,append(node("div",undefined,"job-line"),node("b",title(job),"job-title"),stateBadge(job)),
-      node("div",date(job.created),"job-time"),
-      button("查看详情",()=>{chosen=job.id;page("history")},"button secondary compact"));
+    append(row,append(node("div",undefined,"latest-meta"),node("b",title(job),"job-title"),
+        node("div",date(job.created),"job-time")),stateBadge(job),
+      button("查看详情 →",()=>{chosen=job.id;$("state-filter").value="all";page("history")},"text-button"));
     if(active(job)&&job.progress){
       const meter=makeMeter(row,"latest-progress");showMeter(meter,job);
-      row.querySelector("button").before(meter.wrapper);
     }
     el.append(row);
   }
 }
 function drawHistory(){
   const host=$("history-list");
-  host.replaceChildren();
   const filter=$("state-filter").value;
   const rows=jobs.filter(j=>filter==="all"||j.state===filter||(filter==="running"&&j.state==="queued"));
+  if(!chosen||!rows.some(j=>j.id===chosen))chosen=rows[0]?.id||null;
+  const signature=JSON.stringify([filter,chosen,rows.map(j=>[j.id,j.state])]);
+  if(host.dataset.signature===signature)return;
+  host.dataset.signature=signature;host.replaceChildren();
   if(!rows.length){host.append(append(node("div",undefined,"empty"),node("b","暂无匹配记录")));return;}
-  if(!chosen||!jobs.some(j=>j.id===chosen))chosen=rows[0].id;
   for(const job of rows){
     const row=button("",()=>{chosen=job.id;drawHistory();refreshDetail() },"job-row"+(job.id===chosen?" selected":""));
+    row.setAttribute("aria-pressed",String(job.id===chosen));
     append(row,append(node("div",undefined,"job-line"),node("span",title(job),"job-title"),stateBadge(job)),
       node("span",date(job.created),"job-time"));
     host.append(row);
@@ -322,8 +324,10 @@ function link(job,name,label){
 }
 function section(title){return append(node("section",undefined,"details-section"),node("h3",title))}
 function drawDetail(job){
-  const host=$("detail");host.className="";host.replaceChildren();
-  append(host,append(node("div",undefined,"detail-title"),node("h2",title(job)),stateBadge(job)),
+  const header=$("detail-header"),host=$("detail-body");
+  visible("detail-empty",false);visible("detail-header",true);visible("detail-body",true);
+  header.replaceChildren();host.replaceChildren();
+  append(header,append(node("div",undefined,"detail-title"),node("h2",title(job)),stateBadge(job)),
     node("div",date(job.created)+" · "+job.id.slice(0,8)+" · "+(job.exit_code===null?"等待退出回执":"退出码 "+job.exit_code),"details-meta"));
   const actions=node("div",undefined,"detail-actions");
   if(job.state==="running"||job.state==="queued")actions.append(button("取消测试",async()=>{try{await api("/api/jobs/"+job.id+"/cancel",{});await refresh()}catch(e){notice(e.message)}},"button danger compact"));
@@ -336,7 +340,7 @@ function drawDetail(job){
     for(let i=1;i<=job.spec.repeat;i++){const o=node("option","第 "+i+" 轮");o.value=String(i);attempt.append(o)}
     append(actions,select,attempt,button("重放选中案例",()=>submit({kind:"replay",source:job.id,case:select.value,attempt:Number(attempt.value)})));
   }
-  if(actions.childNodes.length)host.append(actions);
+  if(actions.childNodes.length)header.append(actions);
   if(job.message)host.append(node("p",job.message,"note"));
   const s=job.summary||{}, stats=node("div",undefined,"stats-inline");
   for(const [key,val] of Object.entries(s.counts||{}))stats.append(append(node("span",key),node("strong",val)));
@@ -355,7 +359,10 @@ function drawDetail(job){
   if(job.log){const block=section("执行日志");block.append(node("pre",job.log,"run-log"));host.append(block)}
 }
 async function refreshDetail(){
-  if(!chosen||current!=="history"){visible("detail-runtime",false);return;}
+  if(!chosen||current!=="history"){
+    visible("detail-runtime",false);visible("detail-header",false);visible("detail-body",false);visible("detail-empty",true);
+    $("detail").dataset.record="";return;
+  }
   const id=chosen;
   try{const job=await api("/api/jobs/"+id);if(chosen===id&&current==="history"){
     visible("detail-runtime",true);drawRuntime($("detail-runtime"),job);
@@ -402,7 +409,13 @@ async function refreshComparison(){
     const select=$("comparison-batch"),previous=select.value;
     comparisonRecords=Object.fromEntries(comparisons.map((v,i)=>[(v.name+"-"+i),v]));
     select.replaceChildren();
-    for(const key of Object.keys(comparisonRecords)){const o=node("option",comparisonRecords[key].name);o.value=key;select.append(o)}
+    const batchNames={"generations-sol-final":"完整业务流程 · GPT-6.2 Sol",
+      "generation-probes-sol-final":"独立缺陷探针 · GPT-6.2 Sol",
+      "generation-probes-sol-retry":"缺陷探针失败补跑 · GPT-6.2 Sol"};
+    for(const key of Object.keys(comparisonRecords)){
+      const name=comparisonRecords[key].name,o=node("option",batchNames[name]||name);
+      o.value=key;select.append(o);
+    }
     if(comparisonRecords[previous])select.value=previous;
     drawComparison();
   }catch(e){notice(e.message)}
@@ -446,6 +459,6 @@ $("key-form").addEventListener("submit",e=>{
 $("key-clear").addEventListener("click",()=>configureKey(""));
 $("run-form").addEventListener("change",updateForm);
 $("run-form").addEventListener("submit",e=>{e.preventDefault();submit(spec())});
-$("state-filter").addEventListener("change",drawHistory);
+$("state-filter").addEventListener("change",()=>{drawHistory();refreshDetail()});
 for(const id of ["comparison-batch","comparison-project","comparison-variant"])$(id).addEventListener("change",drawComparison);
 init();

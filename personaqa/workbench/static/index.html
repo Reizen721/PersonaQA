@@ -21,10 +21,17 @@
   <main>
     <header class="topbar"><div><span class="crumb">PersonaQA /</span> <span id="breadcrumb">执行测试</span></div><div class="top-actions"><button class="button secondary compact" id="doctor">环境自检</button><span class="local-label"><span class="status-dot"></span> 本机执行</span></div></header>
     <section id="run-page" class="page">
-      <div class="page-heading"><div><h1>执行测试</h1><p>选择业务场景和执行策略，完成后查看独立验收证据。</p></div></div>
-      <details class="panel setup-panel" id="setup-panel" open>
+      <div class="page-heading">
+        <div><h1>执行测试</h1><p>多人业务交接 · 独立浏览器会话 · 可重放证据</p></div>
+        <div class="status-panels" aria-label="运行情况">
+          <article><strong id="stat-running">0</strong><span>待执行 / 运行</span></article>
+          <article><strong id="stat-total">0</strong><span>本地记录</span></article>
+          <article class="sr-only"><span>研究环境</span><strong id="stat-research">检测中</strong></article>
+        </div>
+      </div>
+      <details class="setup-panel" id="setup-panel" open>
         <summary class="setup-heading">
-          <div><h2>配置与快速开始</h2><p>第一次运行只需准备本地浏览器。</p></div>
+          <div><h2>快速开始</h2><p>首次运行无需 API 密钥。</p></div>
           <span class="setup-summary" id="setup-summary">检查环境</span>
         </summary>
         <div class="setup-grid">
@@ -35,12 +42,12 @@
           </section>
           <section class="setup-item">
             <div class="setup-item-title"><b>首个 W17 示例</b><span class="setup-status" id="setup-example-status">待运行</span></div>
-            <p>运行一次三账号报名交接测试。无需模型或 API 密钥。</p>
+            <p>三个角色完成报名交接。</p>
             <button type="button" class="button primary compact" id="setup-example" disabled>运行示例 →</button>
           </section>
           <section class="setup-item">
             <div class="setup-item-title"><b>OpenAI <span class="optional">可选</span></b><span class="setup-status" id="setup-key-status">待配置</span></div>
-            <p>仅在线智能体需要密钥。密钥仅在当前工作台会话使用。</p>
+            <p>仅在线智能体使用，会话内有效。</p>
             <form id="key-form" class="key-form" autocomplete="off">
               <label class="sr-only" for="setup-key">OpenAI API 密钥</label>
               <input id="setup-key" type="password" placeholder="输入 API 密钥" autocomplete="new-password" spellcheck="false" required maxlength="4096" disabled>
@@ -56,19 +63,14 @@
           </section>
         </div>
       </details>
-      <div class="status-panels" aria-label="运行情况">
-        <article><span>正在运行</span><strong id="stat-running">0</strong><small>包含等待队列</small></article>
-        <article><span>已保存记录</span><strong id="stat-total">0</strong><small>本地任务记录</small></article>
-        <article><span>研究环境</span><strong id="stat-research" class="word-value">检测中</strong><small>ZenAnalysis · 个人博客</small></article>
-      </div>
       <div class="run-grid">
         <section class="panel form-panel">
-          <div class="panel-title"><h2>新建测试</h2><span class="chip">真实浏览器</span></div>
+          <div class="panel-title"><h2>测试配置</h2></div>
           <form id="run-form">
             <fieldset class="choice-group"><legend>测试类型</legend>
-              <label class="tile selected"><input type="radio" name="kind" value="suite" checked><span class="tile-icon">▦</span><span><b>固定回归</b><small>28 个预设变体</small></span></label>
-              <label class="tile"><input type="radio" name="kind" value="case"><span class="tile-icon">◎</span><span><b>单个场景</b><small>固定或智能体</small></span></label>
-              <label class="tile"><input type="radio" name="kind" value="research"><span class="tile-icon">▥</span><span><b>策略实验</b><small>两款独立项目</small></span></label>
+              <label class="tile selected"><input type="radio" name="kind" value="suite" checked><span><b>固定回归</b><small>28 个预设变体</small></span></label>
+              <label class="tile"><input type="radio" name="kind" value="case"><span><b>单个场景</b><small>固定脚本或智能体</small></span></label>
+              <label class="tile"><input type="radio" name="kind" value="research"><span><b>策略实验</b><small>两款独立项目</small></span></label>
             </fieldset>
             <div id="suite-fields"><label class="field">重复次数<select id="suite-repeat"><option value="1">1 次（28 轮）</option><option value="2">2 次（56 轮）</option><option value="3">3 次（84 轮）</option></select></label><div class="note">W17 · 阿禾取消、小川领取、组织者核对。固定回归无需 API 密钥。</div></div>
             <div id="case-fields" hidden>
@@ -89,18 +91,30 @@
             <div class="submit-row"><span id="run-estimate" aria-live="polite">预计 28 轮</span><button class="button primary" type="submit" id="submit">开始测试 <span>→</span></button></div>
           </form>
         </section>
-        <section class="panel latest-panel"><div class="panel-title"><h2>最近运行</h2><button class="text-button" data-goto="history">全部记录 →</button></div><div id="latest" class="empty"><div class="empty-symbol">▤</div><b>暂无记录</b><p>开始测试后，进度和报告入口将在这里显示。</p></div></section>
+        <div class="run-overview">
+          <section class="runtime-panel run-runtime" id="run-runtime" aria-label="运行架构与进度"></section>
+          <section class="latest-panel">
+            <div class="panel-title"><h2>最近运行</h2><button class="text-button" data-goto="history">全部记录 →</button></div>
+            <div id="latest" class="empty"><b>暂无运行记录</b><p>运行示例或开始测试后，可在这里继续查看证据。</p></div>
+          </section>
+        </div>
       </div>
-      <section class="panel workflow-panel runtime-panel" id="run-runtime" aria-label="运行架构与进度"></section>
     </section>
     <section class="page" id="history-page" hidden>
       <div class="page-heading"><div><h1>运行记录</h1><p>查看每次测试的执行状态、证据及复现入口。</p></div><button class="button primary" data-goto="run">新建测试</button></div>
-      <div class="history-grid"><section class="panel"><div class="panel-title"><h2>测试历史</h2><label class="sr-only" for="state-filter">筛选状态</label><select id="state-filter"><option value="all">全部状态</option><option value="running">运行中</option><option value="completed">已完成</option><option value="defect">发现缺陷</option><option value="error">异常</option><option value="cancelled">取消</option></select></div><div id="history-list"></div></section>
-      <section class="panel detail-panel"><div id="detail-runtime" class="runtime-panel runtime-compact" aria-label="所选任务的执行架构与进度" hidden></div><div id="detail" class="empty"><div class="empty-symbol">◎</div><b>选择一个测试记录</b><p>查看运行结果和已保存的证据。</p></div></section></div>
+      <div class="history-grid">
+        <section class="history-rail"><div class="panel-title"><h2>测试历史</h2><label class="sr-only" for="state-filter">筛选状态</label><select id="state-filter"><option value="all">全部状态</option><option value="running">运行中</option><option value="completed">已完成</option><option value="defect">发现缺陷</option><option value="error">异常</option><option value="cancelled">取消</option></select></div><div id="history-list"></div></section>
+        <section id="detail" class="detail-panel">
+          <div id="detail-empty" class="empty"><b>选择一个测试记录</b><p>查看运行结果和已保存的证据。</p></div>
+          <div id="detail-header" hidden></div>
+          <div id="detail-runtime" class="runtime-panel runtime-compact" aria-label="所选任务的执行架构与进度" hidden></div>
+          <div id="detail-body" hidden></div>
+        </section>
+      </div>
     </section>
     <section class="page" id="comparison-page" hidden>
       <div class="page-heading"><div><h1>策略对照</h1><p>同一任务下比较不同策略的实际通过情况，原版和故障版分别展示。</p></div><button class="button primary" id="new-research">运行策略实验</button></div>
-      <section class="panel comparison-panel"><div class="panel-title"><h2>对照结果</h2><span id="comparison-progress" class="chip">无记录</span></div><div class="compare-select"><label class="field">批次<select id="comparison-batch"></select></label><label class="field">项目<select id="comparison-project"><option value="ZenAnalysis">ZenAnalysis</option><option value="PersonalSite">个人博客</option></select></label><label class="field">版本<select id="comparison-variant"><option value="original">原版</option><option value="variant">人为故障版</option></select></label></div><div id="comparison-empty" class="empty"><b>暂无可展示的策略实验</b><p>运行本地项目对照后，结果会出现在这里。</p></div><div class="table-wrap" id="comparison-table" hidden><table><thead><tr><th>策略</th><th id="measure-one">严格通过</th><th id="measure-two">任务检查点</th><th>中位耗时</th><th>执行异常</th></tr></thead><tbody id="comparison-rows"></tbody></table></div><p class="note" id="comparison-note">严格通过要求完整业务任务。故障版任务失败可能反映预置缺陷，也可能由操作策略未完成引起。请结合原始证据判断。</p></section>
+      <section class="comparison-panel"><div class="compare-select"><label class="field">批次<select id="comparison-batch"></select></label><label class="field">项目<select id="comparison-project"><option value="ZenAnalysis">ZenAnalysis</option><option value="PersonalSite">个人博客</option></select></label><label class="field">版本<select id="comparison-variant"><option value="original">原版</option><option value="variant">人为故障版</option></select></label><div class="comparison-batch-status"><span>批次进度</span><strong id="comparison-progress">无记录</strong></div></div><div id="comparison-empty" class="empty"><b>暂无可展示的策略实验</b><p>运行本地项目对照后，结果会出现在这里。</p></div><div class="table-wrap" id="comparison-table" hidden><table><thead><tr><th>策略</th><th id="measure-one">严格通过</th><th id="measure-two">任务检查点</th><th>中位耗时</th><th>执行异常</th></tr></thead><tbody id="comparison-rows"></tbody></table></div><p class="note" id="comparison-note">严格通过要求完整业务任务。故障版任务失败可能反映预置缺陷，也可能由操作策略未完成引起。请结合原始证据判断。</p></section>
     </section>
   </main>
   <div id="toast" class="toast" role="status" hidden></div>
