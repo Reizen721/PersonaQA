@@ -4,17 +4,75 @@ import argparse
 import html
 import json
 import mimetypes
+import os
+import re
 import secrets
+import time
 import webbrowser
+from contextlib import contextmanager
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from importlib.resources import files
 from pathlib import Path
 from urllib.parse import unquote, urlsplit
+from urllib.request import urlopen
 
 from .jobs import Jobs, METHODS, PROJECTS
+from .. import __version__
 from ..fixtures.w17 import CASES
 
 STATIC=files(__package__).joinpath("static")
+
+
+class InstanceRunning(RuntimeError):
+    pass
+
+
+@contextmanager
+def single_instance(directory):
+    """Keep the job directory owned by one workbench for its lifetime."""
+    directory.mkdir(parents=True, exist_ok=True)
+    with (directory / ".workbench.lock").open("a+b") as handle:
+        handle.seek(0, os.SEEK_END)
+        if handle.tell() == 0:
+            handle.write(b"\0")
+            handle.flush()
+        handle.seek(0)
+        if os.name == "nt":
+            import msvcrt
+            try:
+                msvcrt.locking(handle.fileno(), msvcrt.LK_NBLCK, 1)
+            except OSError as exc:
+                raise InstanceRunning from exc
+            try:
+                yield
+            finally:
+                handle.seek(0)
+                msvcrt.locking(handle.fileno(), msvcrt.LK_UNLCK, 1)
+        else:
+            import fcntl
+            try:
+                fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except OSError as exc:
+                raise InstanceRunning from exc
+            try:
+                yield
+            finally:
+                fcntl.flock(handle, fcntl.LOCK_UN)
+
+
+def active_workbench(directory):
+    for attempt in range(5):
+        try:
+            info=json.loads((directory/".workbench-address.json").read_text("utf-8"))
+            origin=info["origin"]
+            if re.fullmatch(r"http://127\.0\.0\.1:[0-9]{1,5}", origin):
+                with urlopen(origin+"/api/config",timeout=.5) as response:
+                    if json.load(response).get("app")=="PersonaQA":
+                        return origin
+        except (OSError, ValueError, KeyError, TypeError):
+            pass
+        time.sleep(.2)
+    return None
 
 
 def contained(root, relative):
@@ -82,8 +140,9 @@ class Handler(BaseHTTPRequestHandler):
                 self._headers(200,len(asset),"text/css; charset=utf-8" if path.endswith(".css") else "application/javascript; charset=utf-8")
                 self.wfile.write(asset)
             elif path=="/api/config":
-                self._json(200,{"cases":CASES,"methods":METHODS,"projects":PROJECTS,
-                                "research_available":jobs.research_available,"key_available":jobs.key_available})
+                self._json(200,{"app":"PersonaQA","version":__version__,"cases":CASES,"methods":METHODS,"projects":PROJECTS,
+                                "research_available":jobs.research_available,"key_available":jobs.key_available,
+                                "browser_status":jobs.browser_status})
             elif path=="/api/jobs":
                 self._json(200,jobs.listing())
             elif path=="/api/comparisons":
@@ -110,6 +169,11 @@ class Handler(BaseHTTPRequestHandler):
             parts=path.strip("/").split("/")
             if path=="/api/jobs":
                 self._json(201,self.server.jobs.submit(data))
+            elif path=="/api/config/key":
+                if not isinstance(data,dict) or set(data)!={"key"} or not isinstance(data["key"],str):
+                    raise ValueError("请填写有效的密钥。")
+                available=self.server.jobs.set_key(data["key"])
+                self._json(200,{"key_available":available})
             elif len(parts)==4 and parts[:2]==["api","jobs"] and parts[3]=="cancel":
                 self._json(200,self.server.jobs.cancel(parts[2]))
             else:self._json(404,{"error":"未知操作。"})
@@ -126,11 +190,26 @@ def main(argv=None):
     parser.add_argument("--port",type=int,default=0)
     parser.add_argument("--no-open",action="store_true")
     args=parser.parse_args(argv)
-    jobs=Jobs(args.output,args.workspace)
+    output=args.output.resolve()
     try:
-        with Server(("127.0.0.1",args.port),jobs) as server:
-            print(f"PersonaQA Workbench {server.origin}",flush=True)
-            if not args.no_open:webbrowser.open(server.origin)
-            try:server.serve_forever(poll_interval=.25)
-            except KeyboardInterrupt:pass
-    finally:jobs.close()
+        with single_instance(output):
+            jobs=Jobs(output,args.workspace)
+            address=output/".workbench-address.json"
+            try:
+                with Server(("127.0.0.1",args.port),jobs) as server:
+                    address.write_text(json.dumps({"origin":server.origin}),encoding="utf-8")
+                    print(f"PersonaQA Workbench {server.origin}",flush=True)
+                    if not args.no_open:webbrowser.open(server.origin)
+                    try:server.serve_forever(poll_interval=.25)
+                    except KeyboardInterrupt:pass
+            finally:
+                jobs.close()
+                address.unlink(missing_ok=True)
+    except InstanceRunning:
+        origin=active_workbench(output)
+        if not origin:
+            print("PersonaQA Workbench: this output folder is in use.",flush=True)
+            return 2
+        print(f"PersonaQA Workbench already running {origin}",flush=True)
+        if not args.no_open:webbrowser.open(origin)
+    return 0

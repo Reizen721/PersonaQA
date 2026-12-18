@@ -16,12 +16,46 @@
       <button data-page="history" class="nav"><span class="nav-icon">▤</span> 运行记录 <span id="nav-count" class="nav-count">0</span></button>
       <button data-page="comparison" class="nav"><span class="nav-icon">▥</span> 策略对照</button>
     </nav>
-    <div class="sidebar-bottom"><span class="status-dot"></span> <span id="connection">连接工作台</span><div class="muted">Chromium · 本地证据</div></div>
+    <div class="sidebar-bottom"><span class="status-dot"></span> <span id="connection">连接工作台</span><div class="muted">Chromium · 本地证据</div><div class="muted" id="app-version">本地预览</div></div>
   </aside>
   <main>
     <header class="topbar"><div><span class="crumb">PersonaQA /</span> <span id="breadcrumb">执行测试</span></div><div class="top-actions"><button class="button secondary compact" id="doctor">环境自检</button><span class="local-label"><span class="status-dot"></span> 本机执行</span></div></header>
     <section id="run-page" class="page">
       <div class="page-heading"><div><h1>执行测试</h1><p>选择业务场景和执行策略，完成后查看独立验收证据。</p></div></div>
+      <details class="panel setup-panel" id="setup-panel" open>
+        <summary class="setup-heading">
+          <div><h2>配置与快速开始</h2><p>第一次运行只需准备本地浏览器。</p></div>
+          <span class="setup-summary" id="setup-summary">检查环境</span>
+        </summary>
+        <div class="setup-grid">
+          <section class="setup-item">
+            <div class="setup-item-title"><b>本地 Chromium</b><span class="setup-status" id="setup-browser-status">待检查</span></div>
+            <p id="setup-browser-detail">运行环境自检，确认浏览器可以正常启动。</p>
+            <button type="button" class="button secondary compact" id="setup-doctor" disabled>检查浏览器</button>
+          </section>
+          <section class="setup-item">
+            <div class="setup-item-title"><b>首个 W17 示例</b><span class="setup-status" id="setup-example-status">待运行</span></div>
+            <p>运行一次三账号报名交接测试。无需模型或 API 密钥。</p>
+            <button type="button" class="button primary compact" id="setup-example" disabled>运行示例 →</button>
+          </section>
+          <section class="setup-item">
+            <div class="setup-item-title"><b>OpenAI <span class="optional">可选</span></b><span class="setup-status" id="setup-key-status">待配置</span></div>
+            <p>仅在线智能体需要密钥。密钥仅在当前工作台会话使用。</p>
+            <form id="key-form" class="key-form" autocomplete="off">
+              <label class="sr-only" for="setup-key">OpenAI API 密钥</label>
+              <input id="setup-key" type="password" placeholder="输入 API 密钥" autocomplete="new-password" spellcheck="false" required maxlength="4096" disabled>
+              <button type="submit" class="button secondary compact" id="key-save" disabled>保存</button>
+              <button type="button" class="text-button" id="key-clear" hidden>清除</button>
+            </form>
+            <p id="setup-key-message" class="setup-message" aria-live="polite"></p>
+          </section>
+          <section class="setup-item">
+            <div class="setup-item-title"><b>策略实验 <span class="optional">可选</span></b><span class="setup-status" id="setup-research-status">待准备</span></div>
+            <p id="setup-research-detail">根据项目 README 准备 ZenAnalysis 与个人博客的固定版本，随后可启动策略对照实验。</p>
+            <button type="button" class="button secondary compact" id="setup-research">配置策略实验</button>
+          </section>
+        </div>
+      </details>
       <div class="status-panels" aria-label="运行情况">
         <article><span>正在运行</span><strong id="stat-running">0</strong><small>包含等待队列</small></article>
         <article><span>已保存记录</span><strong id="stat-total">0</strong><small>本地任务记录</small></article>
@@ -57,12 +91,12 @@
         </section>
         <section class="panel latest-panel"><div class="panel-title"><h2>最近运行</h2><button class="text-button" data-goto="history">全部记录 →</button></div><div id="latest" class="empty"><div class="empty-symbol">▤</div><b>暂无记录</b><p>开始测试后，进度和报告入口将在这里显示。</p></div></section>
       </div>
-      <section class="panel workflow-panel"><h2>如何判定结果</h2><div class="workflow"><div><span>01</span><b>真实浏览器</b><small>分角色执行</small></div><span class="flow-arrow">→</span><div><span>02</span><b>业务契约</b><small>独立状态检查</small></div><span class="flow-arrow">→</span><div><span>03</span><b>保存证据</b><small>报告 · 截图 · 重放</small></div></div></section>
+      <section class="panel workflow-panel runtime-panel" id="run-runtime" aria-label="运行架构与进度"></section>
     </section>
     <section class="page" id="history-page" hidden>
       <div class="page-heading"><div><h1>运行记录</h1><p>查看每次测试的执行状态、证据及复现入口。</p></div><button class="button primary" data-goto="run">新建测试</button></div>
       <div class="history-grid"><section class="panel"><div class="panel-title"><h2>测试历史</h2><label class="sr-only" for="state-filter">筛选状态</label><select id="state-filter"><option value="all">全部状态</option><option value="running">运行中</option><option value="completed">已完成</option><option value="defect">发现缺陷</option><option value="error">异常</option><option value="cancelled">取消</option></select></div><div id="history-list"></div></section>
-      <section class="panel detail-panel"><div id="detail" class="empty"><div class="empty-symbol">◎</div><b>选择一个测试记录</b><p>查看运行结果和已保存的证据。</p></div></section></div>
+      <section class="panel detail-panel"><div id="detail-runtime" class="runtime-panel runtime-compact" aria-label="所选任务的执行架构与进度" hidden></div><div id="detail" class="empty"><div class="empty-symbol">◎</div><b>选择一个测试记录</b><p>查看运行结果和已保存的证据。</p></div></section></div>
     </section>
     <section class="page" id="comparison-page" hidden>
       <div class="page-heading"><div><h1>策略对照</h1><p>同一任务下比较不同策略的实际通过情况，原版和故障版分别展示。</p></div><button class="button primary" id="new-research">运行策略实验</button></div>

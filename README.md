@@ -16,9 +16,24 @@ That's the kind of problem this project is built for.
 
 The AI can decide what to do. The recorded browser state and test rules decide whether the run passed.
 
-## Getting started
+## Download the Windows preview
 
-Python 3.12 (3.11 also supported), Playwright and Chromium are required.
+The current preview is **0.3.0rc3**. It bundles Python, Playwright and Chromium for Windows x64.
+
+1. Download the ZIP from the [preview release](https://github.com/Reizen721/PersonaQA/releases/tag/v0.3.0rc3).
+2. Extract the whole folder to a location where you can write files.
+3. Double-click `Start-PersonaQA.cmd`. Keep the launcher open while you use the workbench.
+4. Check the browser in the setup panel and run the built-in example.
+
+The example works offline with no API key. When you need a model, configure your own key in the workbench. It stays in the running session. Reports and screenshots are saved locally.
+
+The workbench shows actual execution progress, active components, results, evidence and replay. It also includes saved comparison results from our earlier research.
+
+![PersonaQA workbench](docs/workbench-preview.png)
+
+## Run from source
+
+Python 3.12 (3.11 also supported), Playwright and Chromium are required for a source installation.
 
 ```powershell
 python -m venv .venv
@@ -28,10 +43,6 @@ python -m venv .venv
 ```
 
 The workbench opens in your browser at a local address. Pick **固定回归** to run the built-in registration workflow, or **单个场景** to inspect an individual case. No API key is required for the fixed tests.
-
-The [packaged wheel](https://github.com/Reizen721/PersonaQA/blob/main/release/personaqa-0.3.0rc2-py3-none-any.whl) also works for the built-in tests without a source checkout. Install it with pip and launch `personaqa-workbench`.
-
-![PersonaQA workbench](docs/workbench.png)
 
 You can also use the CLI.
 
@@ -53,7 +64,7 @@ For the two public application benchmarks, prepare the pinned ZenAnalysis and pe
 .\.venv\Scripts\python -m experiments.project_bench.bootstrap
 ```
 
-This step requires Git, Node.js, npm and network access. It builds the pinned originals and separate fault-injected copies. After preparation, select **策略实验** in the workbench. Set `OPENAI_API_KEY` in the local launch environment before starting the workbench if using a model. The browser tests use local copies.
+This step requires Git, Node.js, npm and network access. It builds the pinned originals and separate fault-injected copies. After preparation, select **策略实验** in the workbench. Set your session API key in the setup panel or provide `OPENAI_API_KEY` in the local launch environment. The browser tests use local copies. The portable preview includes the built-in W17 workflow; run new external application experiments from the prepared source checkout.
 
 ## Results
 

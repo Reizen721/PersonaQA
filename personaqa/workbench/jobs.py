@@ -15,6 +15,7 @@ from pathlib import Path
 from statistics import median
 
 from ..fixtures.w17 import CASES
+from .progress import completed_rows, job_progress
 
 METHODS = ("script", "weak_prompt", "strong_prompt", "single_agent",
            "multi_agent", "multi_optimized", "multi_negotiated_v2",
@@ -23,6 +24,7 @@ PROJECTS = ("ZenAnalysis", "PersonalSite")
 SEEDED_PROBES = {"csv_quoted","clean_median","clean_minmax","report_title",
                  "home_post","archive_post","search_zen","theme"}
 ACTIVE = {"queued", "running"}
+API_KEY = re.compile(r"sk-[A-Za-z0-9_-]{24,}")
 
 
 def now():
@@ -53,6 +55,31 @@ def choose(value, options, label):
     if value not in options:
         raise ValueError(f"无效的{label}。")
     return value
+
+
+def live_job(spec):
+    return spec.get("provider") == "openai" or (
+        spec.get("kind") == "research" and any(m != "script" for m in spec.get("methods", ())))
+
+
+def doctor_result(path):
+    """The doctor prints a single JSON object, optionally after launcher output."""
+    try:
+        with path.open("rb") as source:
+            source.seek(max(0, path.stat().st_size - 16384))
+            log = source.read().decode("utf-8", "replace").strip()
+    except OSError:
+        return None
+    # Indented JSON starts at a line boundary. Retain only verified doctor
+    # output rather than deriving availability from an exit code or a log phrase.
+    for start in re.finditer(r"(?m)^\{", log):
+        try:
+            result = json.loads(log[start.start():])
+        except ValueError:
+            continue
+        if isinstance(result, dict) and type(result.get("available")) is bool:
+            return result
+    return None
 
 
 def aggregate(rows):
@@ -133,6 +160,8 @@ class Jobs:
         self.active = None
         self.condition = threading.Condition(threading.RLock())
         self.closing = False
+        key = os.environ.get("OPENAI_API_KEY", "").strip()
+        self._key = key if API_KEY.fullmatch(key) else ""
         for path in self.directory.glob("*/job.json"):
             job = load(path)
             if isinstance(job,dict) and re.fullmatch(r"[a-f0-9]{32}",path.parent.name) and job.get("id")==path.parent.name:
@@ -145,7 +174,44 @@ class Jobs:
 
     @property
     def key_available(self):
-        return bool(re.fullmatch(r"sk-[A-Za-z0-9_-]{24,}",os.environ.get("OPENAI_API_KEY","").strip()))
+        with self.condition:
+            return bool(self._key)
+
+    def set_key(self, value: str):
+        """Configure a session-only credential. Format validation costs no API call."""
+        if not isinstance(value, str):
+            raise ValueError("请输入 API 密钥。")
+        value = value.strip()
+        if value and not API_KEY.fullmatch(value):
+            raise ValueError("API 密钥格式无效，应为 sk- 开头的密钥。")
+        with self.condition:
+            if value != self._key and any(j["state"] in ACTIVE and live_job(j["spec"])
+                                          for j in self.jobs.values()):
+                raise ValueError("在线任务仍在队列中或运行中，请完成或取消该任务后更换密钥。")
+            self._key = value
+            return bool(self._key)
+
+    @property
+    def browser_status(self):
+        with self.condition:
+            job = next((dict(j) for j in sorted(self.jobs.values(), key=lambda r:r["created"], reverse=True)
+                        if j["spec"]["kind"] == "doctor"), None)
+        result = {"state": "unknown", "available": None, "checked": None,
+                  "browser_version": None, "detail": None}
+        if job is None:
+            return result
+        if job["state"] in ACTIVE:
+            result.update(state="checking", detail="环境自检已排队或运行。")
+            return result
+        info = doctor_result(self.directory / job["id"] / "run.log")
+        if info and job["state"] not in ("cancelled", "interrupted"):
+            result.update(state="available" if info["available"] else "unavailable",
+                          available=info["available"], checked=job.get("finished"),
+                          browser_version=info.get("browser_version"),
+                          detail=info.get("detail"))
+        else:
+            result.update(state="error", checked=job.get("finished"), detail="自检未返回可确认的浏览器状态。")
+        return result
 
     @property
     def research_root(self):
@@ -217,6 +283,8 @@ class Jobs:
         job={"id":uuid.uuid4().hex,"created":now(),"state":"queued","spec":clean,
              "started":None,"finished":None,"exit_code":None}
         with self.condition:
+            if live_job(clean) and not self._key:
+                raise ValueError("在线任务需要先配置 API 密钥。")
             self.jobs[job["id"]]=job
             self.persist(job)
             self.condition.notify()
@@ -225,7 +293,7 @@ class Jobs:
     def command(self, job):
         spec=job["spec"]
         out=self.evidence(job["id"])
-        command=[sys.executable,"-B","-m","personaqa"]
+        command=[sys.executable,"-X","utf8","-B","-m","personaqa"]
         kind=spec["kind"]
         if kind=="doctor":
             return command+["doctor","--json"]
@@ -240,7 +308,7 @@ class Jobs:
             return command+["replay","--batch",str(self.evidence(spec["source"])),"--case",spec["case"],
                             "--attempt",str(spec["attempt"]),"--mode",spec["mode"],"--out",str(out)]
         module="experiments.project_bench.generation_probes" if spec.get("research_mode")=="probes" else "experiments.project_bench.generations"
-        return [sys.executable,"-B","-m",module,"--out",str(out),
+        return [sys.executable,"-X","utf8","-B","-m",module,"--out",str(out),
                 "--repeats",str(spec["repeat"]),"--workers","2","--methods",*spec["methods"],
                 "--variants",*(("original","variant") if spec["variant"]=="both" else (spec["variant"],)),
                 "--projects",*(PROJECTS if spec["project"]=="all" else (spec["project"],))]
@@ -257,14 +325,15 @@ class Jobs:
             exit_code=None
             try:
                 env={**os.environ,"PYTHONUTF8":"1","PYTHONIOENCODING":"utf-8","PYTHONDONTWRITEBYTECODE":"1"}
-                if job["spec"].get("provider")!="openai" and job["spec"]["kind"]!="research":
-                    env.pop("OPENAI_API_KEY",None)
+                env.pop("OPENAI_API_KEY",None)
                 flags={"creationflags":getattr(subprocess,"CREATE_NEW_PROCESS_GROUP",0)|getattr(subprocess,"CREATE_NO_WINDOW",0)} if os.name=="nt" else {"start_new_session":True}
                 with (self.path(job["id"])/"run.log").open("wb") as log:
                     with self.condition:
                         if job["state"]=="cancelled":
                             self.active=None
                             continue
+                        if live_job(job["spec"]):
+                            env["OPENAI_API_KEY"] = self._key
                         self.process=subprocess.Popen(self.command(job),cwd=self.workspace,env=env,
                                                       stdout=log,stderr=subprocess.STDOUT,**flags)
                         process=self.process
@@ -334,34 +403,40 @@ class Jobs:
         for name in ("report.html","manifest.json","results.json","diff.json","replay.json","junit.xml",
                      "findings.json","events.jsonl","runs.jsonl","decisions.json"):
             if (evidence/name).is_file():job.setdefault("files",[]).append(name)
-        if job["spec"]["kind"] in ("case","replay"):
-            lines=evidence/"runs.jsonl"
-            trace=evidence/"events.jsonl"
-            events=[]
-            try:
-                if lines.is_file():
-                    row=json.loads(lines.open(encoding="utf-8").readline())
-                    events=row.get("events",[])
-                    job["summary"].update(verdict=row["verdict"],reason=row.get("reason"))
-                elif trace.is_file():
-                    with trace.open(encoding="utf-8") as stream:
-                        events=[json.loads(line) for line in stream if line.strip()]
-            except (OSError,ValueError,KeyError):
-                pass
-            job["events"]=[{k:e[k] for k in ("step","role","tick","fields","status","screenshot")
-                            if k in e} for e in events[-24:] if isinstance(e,dict)]
         if job["spec"]["kind"]=="research":
             job["comparison"]=generation_results(evidence)
-        elif job["spec"]["kind"]=="suite":
-            p=evidence/"runs.jsonl"
-            if p.is_file():
-                with p.open("rb") as f:
-                    job["progress"]={"done":sum(1 for _ in f),"total":28*job["spec"]["repeat"]}
+        progress,runtime,events=self.activity(job)
+        job.update(progress=progress,runtime=runtime)
+        if job["spec"]["kind"] in ("case","replay","suite"):
+            if job["spec"]["kind"] != "suite":
+                # Final reference runs carry verdict on the complete row.
+                rows=completed_rows(evidence)
+                if rows:
+                    job["summary"].update(verdict=rows[-1].get("verdict"),reason=rows[-1].get("reason"))
+            committed=not (evidence/".working").exists()
+            keys=("step","checkpoint","role","tick","fields","status")
+            if committed:
+                keys+=("screenshot",)
+            job["events"]=[{k:e[k] for k in keys if k in e}
+                           for e in events[-24:] if isinstance(e,dict)]
         return job
+
+    def activity(self, job):
+        evidence=self.evidence(job["id"])
+        comparison=job.get("comparison")
+        if comparison is None and job["spec"]["kind"]=="research":
+            comparison=generation_results(evidence)
+        doctor=doctor_result(self.path(job["id"])/"run.log") if job["spec"]["kind"]=="doctor" else None
+        return job_progress(job,evidence,comparison=comparison,doctor=doctor)
 
     def listing(self):
         with self.condition:
-            return [dict(j) for j in sorted(self.jobs.values(),key=lambda r:r["created"],reverse=True)]
+            jobs=[dict(j) for j in sorted(self.jobs.values(),key=lambda r:r["created"],reverse=True)]
+        for job in jobs:
+            if job["state"] in ACTIVE:
+                progress,runtime,_=self.activity(job)
+                job.update(progress=progress,runtime=runtime)
+        return jobs
 
     def comparisons(self):
         root=self.research_root

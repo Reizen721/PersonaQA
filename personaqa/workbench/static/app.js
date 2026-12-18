@@ -9,7 +9,7 @@ const statusLabels = {queued:"等待中",running:"运行中",completed:"已完�
 const projects = {ZenAnalysis:"ZenAnalysis",PersonalSite:"个人博客"};
 const kinds = {suite:"W17 固定回归",case:"W17 单场景",research:"跨代策略实验",replay:"证据重放",doctor:"环境自检"};
 let config = null, jobs = [], chosen = null, current = "run", comparisons = [], comparisonRecords = {};
-let polling = false, submitting = false, toastTimer;
+let polling = false, submitting = false, keyUpdating = false, toastTimer;
 
 function node(tag,text,cls) {
   const el = document.createElement(tag);
@@ -46,6 +46,180 @@ function date(value){
   const d=new Date(value);
   return d.toLocaleString("zh-CN",{month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",second:"2-digit",hour12:false});
 }
+function active(job){return job&&["running","queued"].includes(job.state)}
+function liveModel(s){
+  return s.kind==="case"&&s.mode==="explore"&&s.provider==="openai"||
+    s.kind==="research"&&s.methods?.some(m=>m!=="script");
+}
+function setupStatus(id,label,tone=""){
+  text(id,label);$(id).dataset.tone=tone;
+}
+function updateSetup(){
+  if(!config)return;
+  const browser=config.browser_status||{}, checking=browser.state==="checking"||jobs.some(j=>j.spec.kind==="doctor"&&active(j));
+  const ready=browser.available===true&&!checking,failed=browser.available===false||browser.state==="error";
+  setupStatus("setup-browser-status",checking?"检查中":ready?"已验证":failed?"需处理":"待检查",
+    checking?"active":ready?"ready":failed?"warn":"");
+  text("setup-browser-detail",checking?"正在等待浏览器自检结果。":ready?
+    "Chromium "+(browser.browser_version||"")+" · "+date(browser.checked)+" 验证成功。":
+    browser.detail||"运行环境自检，确认浏览器可以正常启动。");
+  $("setup-doctor").disabled=submitting||checking;
+  const example=jobs.find(j=>j.spec.kind==="case"&&j.spec.case==="base"&&j.spec.mode==="reference");
+  setupStatus("setup-example-status",example?statusLabels[example.state]||example.state:"待运行",
+    active(example)?"active":example?.state==="completed"?"ready":example?"warn":"");
+  $("setup-example").disabled=submitting||active(example)||!config.cases.includes("base");
+  setupStatus("setup-key-status",config.key_available?"已配置":"待配置",config.key_available?"ready":"");
+  const keyLocked=keyUpdating||jobs.some(j=>active(j)&&liveModel(j.spec));
+  $("setup-key").disabled=keyLocked;$("key-save").disabled=keyLocked;$("key-clear").disabled=keyLocked;
+  visible("key-clear",config.key_available);
+  setupStatus("setup-research-status",config.research_available?"已就绪":"待准备",config.research_available?"ready":"");
+  text("setup-research-detail",config.research_available?
+    "固定版本与静态镜像可用。可启动两项目的策略对照实验。":
+    "需要按 README 准备项目快照及静态镜像。本地 W17 测试无需此配置。");
+  text("setup-research",config.research_available?"开始策略实验":"查看实验设置");
+  text("setup-summary",ready?"本地环境已就绪":checking?"正在检查环境":"建议先进行环境自检");
+  text("stat-research",config.research_available?"已就绪":"待准备");
+  text("app-version",config.version?"v"+config.version:"本地预览");
+}
+async function configureKey(key){
+  if(keyUpdating||!config)return;
+  keyUpdating=true;$("setup-key").value="";text("setup-key-message","");updateSetup();
+  try{
+    const result=await api("/api/config/key",{key});
+    config.key_available=result.key_available;
+    $("setup-key-message").classList.remove("is-error");
+    text("setup-key-message",key?"已配置，仅本次会话有效。":"已清除会话密钥。");
+  }catch(e){
+    $("setup-key-message").classList.add("is-error");
+    text("setup-key-message","保存失败，请检查密钥格式，或等待在线任务结束后重试。");
+  }finally{
+    keyUpdating=false;updateForm();
+  }
+}
+const moduleDefinitions=[
+  ["dispatch","任务与策略","选择执行方式"],
+  ["browser","浏览器执行","隔离角色会话"],
+  ["evidence","证据采集","事件与截图"],
+  ["judge","独立验收","规则或冻结基线"],
+  ["report","报告与重放","可复现记录"]
+];
+const moduleStates={waiting:"等待",active:"进行中",recorded:"已记录",done:"已完成",stopped:"已停止",preview:"待运行"};
+const sourceNames={job:"任务队列",trace:"浏览器观察",batch:"轮次回执",research:"实验记录",doctor:"环境自检"};
+const units={runs:"轮",checks:"检查项",operation:"项"};
+function strategyName(s){
+  if(s.kind==="doctor")return "Chromium 环境自检";
+  if(s.kind==="research"){
+    return "策略对照 · "+(liveModel(s)?"在线模型":"固定脚本")+" · "+s.methods.length+" 种策略";
+  }
+  if(s.kind==="replay")return "独立证据重放";
+  if(s.kind==="suite"||s.mode==="reference")return "W17 固定参考脚本 · 无模型";
+  if(s.provider==="openai")return (s.controller==="multi"?"多智能体":"单智能体")+" · 在线模型";
+  return s.controller==="script"?"本地探索规则":(s.controller==="multi"?"多智能体":"单智能体")+" · 模拟决策";
+}
+function makeMeter(host,cls="runtime-meter"){
+  const wrapper=node("div",undefined,cls),label=node("span","执行进度"),value=node("b",undefined,"meter-value");
+  const bar=node("div",undefined,"progress-meter"),fill=node("span",undefined,"meter-fill");
+  bar.setAttribute("role","progressbar");bar.setAttribute("aria-label","实际任务完成进度");
+  append(wrapper,append(node("div",undefined,"meter-label"),label,value),append(bar,fill));
+  host.append(wrapper);return {wrapper,label,value,bar,fill};
+}
+function showMeter(meter,job){
+  const p=job?.progress||null, running=job?.state==="running";
+  const known=Number.isFinite(p?.total)&&p.total>0&&Number.isFinite(p.done);
+  const done=known?Math.max(0,Math.min(p.total,p.done)):0;
+  const pct=known?Math.floor(done/p.total*100):0;
+  const indeterminate=running&&(!known||p.indeterminate===true);
+  meter.wrapper.hidden=!job;
+  meter.bar.classList.toggle("indeterminate",indeterminate);
+  meter.bar.classList.toggle("is-stopped",!!job&&["error","cancelled","interrupted"].includes(job.state));
+  meter.fill.style.width=indeterminate?"":pct+"%";
+  meter.value.textContent=known?done+" / "+p.total+" "+(units[p.unit]||"轮")+
+    (indeterminate?" · "+(done===p.total?"等待收尾":"执行中"):" · "+pct+"%"):
+    job?(job.state==="queued"?"等待执行":"暂无轮次回执"):"";
+  if(known&&!indeterminate){
+    meter.bar.setAttribute("aria-valuemin","0");meter.bar.setAttribute("aria-valuemax",p.total);
+    meter.bar.setAttribute("aria-valuenow",done);
+  }else{
+    for(const key of ["aria-valuemin","aria-valuemax","aria-valuenow"])meter.bar.removeAttribute(key);
+  }
+  meter.bar.setAttribute("aria-valuetext",meter.value.textContent);
+}
+function ensureRuntime(host){
+  if(host.runtimeView)return host.runtimeView;
+  const heading=node("h3","执行架构与进度"),subtitle=node("div",undefined,"runtime-subtitle");
+  const source=node("span",undefined,"runtime-source"),badge=node("span",undefined,"chip");
+  const mode=node("div",undefined,"runtime-mode"),phase=node("div",undefined,"runtime-phase");
+  const frame=node("div",undefined,"runtime-frame"),grid=node("div",undefined,"runtime-node-grid");
+  const observation=node("div",undefined,"runtime-observation"),cards={};
+  append(host,append(node("div",undefined,"runtime-header"),
+    append(node("div"),heading,subtitle),append(node("div",undefined,"runtime-head-right"),source,badge)));
+  append(frame,append(node("div",undefined,"runtime-path-top"),mode,phase),grid,observation);
+  for(const [id,name,description] of moduleDefinitions){
+    const card=node("div",undefined,"module-card"),glyph=node("div",undefined,"module-glyph glyph-"+id);
+    glyph.setAttribute("aria-hidden","true");
+    append(glyph,...["box","line","mark"].map(n=>node("span",undefined,"glyph-"+n)));
+    const status=node("span"),desc=node("span",description,"module-description");
+    append(card,glyph,node("b",name,"module-name"),desc,
+      append(node("div",undefined,"module-state"),node("span",undefined,"activity-dot"),status));
+    card.dataset.module=id;grid.append(card);cards[id]={card,status,desc,description};
+  }
+  const roles=node("div",undefined,"role-strip"),roleChips={};
+  for(const [id,label] of [["A","A · 阿禾"],["B","B · 小川"],["O","O · 组织者"]]){
+    roleChips[id]=node("span",label,"role-chip");
+    roles.append(roleChips[id]);
+  }
+  cards.browser.card.append(roles);
+  host.append(frame);
+  const meter=makeMeter(host);const note=node("p",undefined,"runtime-footnote");host.append(note);
+  host.runtimeView={heading,subtitle,source,badge,mode,phase,cards,roles,roleChips,observation,meter,note};
+  return host.runtimeView;
+}
+function drawRuntime(host,job,selection){
+  const view=ensureRuntime(host),runtime=job?.runtime,progress=job?.progress,s=job?.spec||selection;
+  const running=job?.state==="running";
+  const states=Object.fromEntries((runtime?.modules||[]).map(m=>[m.id,m.state]));
+  host.dataset.running=String(!!running);
+  view.heading.textContent=job?"执行架构与进度":"执行流程预览";
+  view.subtitle.textContent=job?title(job):"选择策略后查看模块关系";
+  view.source.textContent=runtime?"状态来源："+(sourceNames[runtime.source]||"任务记录"):"";
+  view.badge.textContent=job?(statusLabels[job.state]||job.state):"尚未运行";
+  view.mode.textContent=strategyName(s);
+  view.phase.textContent=runtime?.label||(job?running?"等待任务进度回执。":statusLabels[job.state]||job.state:"提交后显示真实执行进度");
+  for(const [id,entry] of Object.entries(view.cards)){
+    const state=job?(states[id]||"waiting"):"preview";
+    entry.card.dataset.state=state;
+    entry.status.textContent=moduleStates[state]||state;
+  }
+  const doctor=s.kind==="doctor",research=s.kind==="research",w17=!doctor&&!research;
+  view.cards.dispatch.desc.textContent=doctor?"自检命令":research?"策略与版本矩阵":"选择执行方式";
+  view.cards.browser.desc.textContent=doctor?"启动验证":research?"项目浏览器工作区":"隔离角色会话";
+  view.cards.evidence.desc.textContent=doctor?"环境状态":research?"任务观察":"事件与截图";
+  view.cards.judge.desc.textContent=doctor?"结果回执":research?"独立判定":"规则或冻结基线";
+  view.cards.report.desc.textContent=doctor?"自检结果":research?"对照汇总":"可复现记录";
+  view.roles.hidden=!w17;
+  for(const [id,chip] of Object.entries(view.roleChips)){
+    chip.classList.toggle("observed",running&&runtime?.active_role===id);
+  }
+  const messages=[],p=progress?.current;
+  if(w17&&p?.case)messages.push("场景 "+p.case+(p.attempt?" · 第 "+p.attempt+" 轮":""));
+  if(w17&&runtime?.active_role)messages.push("最近观察角色 "+runtime.active_role);
+  if(w17&&p?.step)messages.push("最近检查点 "+p.step+(p.tick!==null&&p.tick!==undefined?" · 事件 "+p.tick:""));
+  if(w17&&runtime?.observations>0)messages.push("已读取 "+runtime.observations+" 条观察"+
+    (runtime.planned_observations?" · 参考检查点 "+runtime.planned_observations+" 个":""));
+  view.observation.textContent=messages.join("　|　");
+  view.observation.hidden=!messages.length;
+  showMeter(view.meter,job);
+  view.note.textContent=job?runtime?"高亮表示当前有回执的执行阶段。进度按已记录的轮次或自检项统计。":
+    "此记录暂无模块进度回执。":"运行后会高亮已进入的阶段，并展示可核验的轮次进度。";
+}
+function drawRunRuntime(){
+  const host=$("run-runtime"),grid=document.querySelector(".run-grid");
+  const job=jobs.find(j=>j.state==="running")||jobs.find(j=>j.state==="queued");
+  host.classList.toggle("runtime-live-top",!!job);
+  if(job&&host.nextElementSibling!==grid)grid.before(host);
+  if(!job&&grid.nextElementSibling!==host)grid.after(host);
+  drawRuntime(host,job,spec());
+}
 function page(name) {
   current=name;
   for(const key of ["run","history","comparison"])visible(key+"-page",key===name);
@@ -71,7 +245,7 @@ function updateForm(){
   $("budget").disabled=k!=="case"||!modeled||$("provider").value!=="openai";
   text("case-note",strategy==="reference"?"执行冻结业务契约与真实浏览器回归。":
     modeled&&$("provider").value==="mock"?"模拟模型选择，操作由真实 Chromium 完成。":
-    modeled?"使用产品固定 API 模型；密钥从本机环境变量读取。":"按本地规则探索当前页面。");
+    modeled?"使用产品固定 API 模型。可在快速开始中配置本次会话密钥。":"按本地规则探索当前页面。");
   let disabled=!config,estimate="";
   if(k==="suite") estimate="预计 "+Number($("suite-repeat").value)*28+" 轮";
   else if(k==="case"){
@@ -81,13 +255,14 @@ function updateForm(){
     const methods=selectedMethods(),online=methods.some(m=>m!=="script");
     visible("consent-row",online);
     text("research-note",!config?.research_available?"当前工作区未准备项目快照及静态镜像。可在策略对照页查看已保存实验。":
-        online&&!config.key_available?"需要在启动工作台前设置 OPENAI_API_KEY。":
+        online&&!config.key_available?"需要先在快速开始中配置 OpenAI 密钥。":
           $("research-mode").value==="probes"?"每轮最多八个独立浏览器探针、八次模型决策。":"每轮使用独立浏览器工作区，最多 24 个动作和 8 次模型决策。");
     const n=($("project").value==="all"?2:1)*($("variant").value==="both"?2:1)*Number($("research-repeat").value)*methods.length;
     estimate="预计 "+n+" 轮"+(online?" · 在线调用":" · 无模型");
     disabled ||= !config?.research_available||!methods.length||(online&&(!config.key_available||!$("online-consent").checked));
   }
   text("run-estimate",estimate);$("submit").disabled=disabled||submitting;
+  updateSetup();drawRunRuntime();
 }
 function spec(){
   const k=kind();
@@ -119,6 +294,10 @@ function drawLatest(){
     append(row,append(node("div",undefined,"job-line"),node("b",title(job),"job-title"),stateBadge(job)),
       node("div",date(job.created),"job-time"),
       button("查看详情",()=>{chosen=job.id;page("history")},"button secondary compact"));
+    if(active(job)&&job.progress){
+      const meter=makeMeter(row,"latest-progress");showMeter(meter,job);
+      row.querySelector("button").before(meter.wrapper);
+    }
     el.append(row);
   }
 }
@@ -164,13 +343,9 @@ function drawDetail(job){
   for(const [key,label] of [["verdict","判定"],["observations","观察"],["n_differences","基线差异"],["execution_errors","执行错误"],["model_calls","模型调用"]])
     if(s[key]!==undefined)stats.append(append(node("span",label),node("strong",s[key])));
   if(stats.childNodes.length){const block=section("验收结果");block.append(stats);if(s.reason)block.append(node("p",s.reason,"note"));host.append(block)}
-  if(job.progress||job.comparison){
-    const progress=job.progress||{done:job.comparison.rows,total:job.comparison.planned};
-    const block=section("运行进度");
-    append(block,node("div",progress.done+" / "+progress.total+" 轮","muted"));
-    const bar=node("div",undefined,"progress"),fill=node("span");
-    fill.style.width=(progress.total?Math.min(100,progress.done/progress.total*100):0)+"%";bar.append(fill);block.append(bar);host.append(block);
-    if(job.comparison?.groups.length)block.append(button("查看策略对照",()=>page("comparison")));
+  if(job.comparison?.groups.length){
+    const block=section("策略对照");
+    block.append(button("查看策略对照",()=>page("comparison")));host.append(block);
   }
   if(job.files?.length){const block=section("证据文件"),links=node("div",undefined,"evidence-links");for(const name of job.files)links.append(link(job,name));block.append(links);host.append(block)}
   if(job.events?.length){const block=section("观察时间线");for(const e of job.events){
@@ -180,9 +355,10 @@ function drawDetail(job){
   if(job.log){const block=section("执行日志");block.append(node("pre",job.log,"run-log"));host.append(block)}
 }
 async function refreshDetail(){
-  if(!chosen||current!=="history")return;
+  if(!chosen||current!=="history"){visible("detail-runtime",false);return;}
   const id=chosen;
   try{const job=await api("/api/jobs/"+id);if(chosen===id&&current==="history"){
+    visible("detail-runtime",true);drawRuntime($("detail-runtime"),job);
     // Keep interactive replay selectors stable when a terminal record is being inspected.
     if($("detail").dataset.record!==id||$("detail").dataset.state!==job.state||["running","queued"].includes(job.state)){
       $("detail").dataset.record=id;$("detail").dataset.state=job.state;drawDetail(job)
@@ -234,10 +410,10 @@ async function refreshComparison(){
 async function refresh(){
   if(polling)return;polling=true;
   try{
-    jobs=await api("/api/jobs");
+    [jobs,config]=await Promise.all([api("/api/jobs"),api("/api/config")]);
     const running=jobs.filter(j=>["queued","running"].includes(j.state)).length;
     text("connection","工作台已连接");text("nav-count",jobs.length);text("stat-running",running);text("stat-total",jobs.length);
-    drawLatest();
+    updateForm();drawLatest();
     if(current==="history"){drawHistory();await refreshDetail();}
     if(current==="comparison")await refreshComparison();
   }catch(e){text("connection","连接中断");}
@@ -251,7 +427,7 @@ async function init(){
       const wrap=node("label",undefined,"method-option"),input=node("input");input.type="checkbox";input.value=method;input.checked=true;
       append(wrap,input,node("span",labels[method]||method));$("methods").append(wrap);
     }
-    text("stat-research",config.research_available?"已就绪":"待准备");updateForm();await refresh();
+    updateForm();await refresh();
     setInterval(refresh,2200);
   }catch(e){notice(e.message);text("connection","连接失败");}
 }
@@ -259,6 +435,15 @@ document.querySelectorAll("[data-page]").forEach(el=>el.addEventListener("click"
 document.querySelectorAll("[data-goto]").forEach(el=>el.addEventListener("click",()=>page(el.dataset.goto)));
 $("new-research").addEventListener("click",()=>{page("run");selectKind("research")});
 $("doctor").addEventListener("click",()=>submit({kind:"doctor"}));
+$("setup-doctor").addEventListener("click",()=>submit({kind:"doctor"}));
+$("setup-example").addEventListener("click",()=>submit({kind:"case",case:"base",mode:"reference",controller:"script",provider:"mock"}));
+$("setup-research").addEventListener("click",()=>{page("run");selectKind("research");$("run-form").scrollIntoView({block:"start"})});
+$("key-form").addEventListener("submit",e=>{
+  e.preventDefault();
+  const key=$("setup-key").value.trim();
+  if(key)configureKey(key);
+});
+$("key-clear").addEventListener("click",()=>configureKey(""));
 $("run-form").addEventListener("change",updateForm);
 $("run-form").addEventListener("submit",e=>{e.preventDefault();submit(spec())});
 $("state-filter").addEventListener("change",drawHistory);
