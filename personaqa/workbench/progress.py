@@ -179,7 +179,41 @@ def job_progress(job: dict, evidence: Path, *, comparison=None, doctor=None):
     browser = "unknown"
     result = False
 
-    if kind == "research":
+    if kind == "project":
+        receipt=read_object(evidence/"progress.json")
+        workflow=spec.get("test_mode")=="workflow"
+        unit,source=("steps","workflow") if workflow else ("pages","project")
+        maximum=len(spec.get("workflow",{}).get("steps",[])) if workflow else spec.get("max_pages",8)
+        total=receipt.get("total",maximum)
+        total=total if type(total) is int and 0<=total<=maximum else maximum
+        recorded=receipt.get("done",0)
+        done=min(total,max(0,recorded)) if type(recorded) is int else 0
+        if done:
+            browser="browser"
+            result=bool(manifest.get("verdict"))
+        phase,label={
+            "preparing":("starting","正在准备项目与测试入口。"),
+            "planning":("executing","正在按候选页面规划测试。"),
+            "browsing":("observing" if done else "browser",
+                        "正在执行角色业务步骤。" if workflow else "正在执行项目浏览器检查。"),
+            "executing":("observing" if done else "browser","正在执行角色业务步骤。"),
+            "verifying":("observing","正在校验角色业务断言。"),
+            "reporting":("finalizing","正在生成项目测试报告。"),
+            "finished":("finalizing","项目测试结果已记录。"),
+        }.get(receipt.get("phase"),("starting","正在准备项目与测试入口。"))
+        step=receipt.get("current")
+        if workflow and isinstance(step,dict):
+            current={"case":None,"attempt":None,"kind":"workflow","role":step.get("role"),
+                     "step":step.get("step"),"tick":None,"action":step.get("action")}
+        else:
+            step=step.get("path") if isinstance(step,dict) else step
+            if isinstance(step,str):
+                current={"case":None,"attempt":None,"kind":"project","role":None,
+                         "step":step,"tick":None}
+        if manifest.get("verdict"):
+            result=True
+            phase,label="finalizing","项目测试结果已记录，等待报告保存。"
+    elif kind == "research":
         comparison = comparison or {}
         total = (spec.get("repeat", 1) * len(spec.get("methods", ()))
                  * (2 if spec["project"] == "all" else 1)
@@ -236,9 +270,11 @@ def job_progress(job: dict, evidence: Path, *, comparison=None, doctor=None):
     progress = dict(done=done, total=total, unit=unit, phase=phase, current=current,
                     indeterminate=bool(active and (kind == "doctor" or total <= 1 or phase == "finalizing")))
     runtime = dict(stage=phase, label=label, source=source, engine=browser,
-                   mode="research" if kind == "research" else "doctor" if kind == "doctor" else spec.get("mode", "reference"),
-                   active_role=current["role"] if current and phase == "observing" else None,
-                   observations=len(events), planned_observations=len(STEPS) if current and current["kind"] == "reference" else None,
+                   mode=kind if kind in ("research","project","doctor") else spec.get("mode", "reference"),
+                   active_role=current["role"] if current and (phase == "observing" or
+                               (current.get("kind")=="workflow" and phase in ("browser","executing"))) else None,
+                   observations=done if kind=="project" else len(events),
+                   planned_observations=len(STEPS) if current and current["kind"] == "reference" else None,
                    modules=module_states(phase, evidence=bool(events or (done and kind!="doctor")),
                                          browser=browser=="browser",
                                          report=report_ready, result=result, doctor=kind=="doctor"))

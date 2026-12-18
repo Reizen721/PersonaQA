@@ -15,7 +15,7 @@ import subprocess
 import sys
 
 ROOT=Path(__file__).resolve().parents[1]
-VERSION="0.3.0rc4"
+VERSION="0.3.0rc5"
 PYTHON_VERSION="3.12.10"
 PYTHON_EMBED_SHA256="4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3"
 PYTHON_EMBED_URL=f"https://www.python.org/ftp/python/{PYTHON_VERSION}/python-{PYTHON_VERSION}-embed-amd64.zip"
@@ -45,6 +45,9 @@ def stage_source(target):
         "checks/test_comparator.py","tests/__init__.py","tests/test_workbench.py",
         "docs/WORKBENCH.md","docs/workbench.png","docs/GENERATION_RESULTS.md"))
     relative.extend(Path(n) for n in ("tools/verify_preview_bundle.py","tests/test_preview_config.py",
+                                    "tests/test_preview_model_config.py","tests/test_workbench_model_provider.py",
+                                    "tests/test_project_workbench.py","tests/test_workbench_workflow_route.py",
+                                    "tests/test_project_workflow.py","tests/test_workflow_demo.py",
                                     ".github/workflows/preview-release.yml") if (ROOT/n).is_file())
     relative.extend(p.relative_to(ROOT) for p in (ROOT/"tests").glob("*progress*.py"))
     relative.extend(p.relative_to(ROOT) for p in (ROOT/"docs/preview-comparisons").rglob("*.json") if p.is_file())
@@ -296,7 +299,8 @@ def add_tree(output,root,folder):
 def pack_bundle(source,dist,dependencies,product,*,portable=False,python_embed=None,browsers=None):
     with ZipFile(product) as wheel:
         required={"personaqa/workbench/static/index.html","personaqa/workbench/static/app.js",
-                  "personaqa/workbench/static/app.css","personaqa/_snapshot/baseline/SHA256SUMS"}
+                  "personaqa/workbench/static/app.css","personaqa/workbench/static/i18n.js",
+                  "personaqa/_snapshot/baseline/SHA256SUMS"}
         if not required<=set(wheel.namelist()):raise RuntimeError("missing packaged resources")
     kind="portable" if portable else "workbench"
     archive=dist/f"PersonaQA-{VERSION}-{kind}-windows-x64.zip"

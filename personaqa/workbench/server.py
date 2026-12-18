@@ -7,6 +7,7 @@ import mimetypes
 import os
 import re
 import secrets
+import subprocess
 import sys
 import time
 import webbrowser
@@ -18,6 +19,8 @@ from urllib.parse import unquote, urlsplit
 from urllib.request import urlopen
 
 from .jobs import Jobs, METHODS, PROJECTS
+from .model_provider import PROVIDERS
+from .workflow_demo import DEMO_WORKFLOW
 from .. import __version__
 from ..fixtures.w17 import CASES
 
@@ -83,6 +86,30 @@ def contained(root, relative):
     return path
 
 
+def choose_project_directory():
+    """Open a native folder selector in response to the local user's click."""
+    if os.name!="nt":
+        raise ValueError("此系统请直接输入项目目录。")
+    script=(
+        "Add-Type -AssemblyName System.Windows.Forms; "
+        "$dialog=New-Object System.Windows.Forms.FolderBrowserDialog; "
+        "$dialog.Description='Select a PersonaQA project folder'; "
+        "$dialog.ShowNewFolderButton=$false; "
+        "try { if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { "
+        "[Console]::OutputEncoding=[System.Text.Encoding]::UTF8; "
+        "[Console]::WriteLine($dialog.SelectedPath) } } finally { $dialog.Dispose() }"
+    )
+    try:
+        result=subprocess.run(
+            ["powershell.exe","-NoLogo","-NoProfile","-STA","-Command",script],
+            capture_output=True,encoding="utf-8",errors="replace",timeout=180,
+            creationflags=subprocess.CREATE_NO_WINDOW,check=True)
+    except (OSError,subprocess.SubprocessError) as exc:
+        raise ValueError("无法打开目录选择器，请直接填写完整目录路径。") from exc
+    selected=result.stdout.strip()
+    return str(Path(selected).resolve()) if selected and Path(selected).is_dir() else None
+
+
 class Server(ThreadingHTTPServer):
     daemon_threads=True
 
@@ -141,14 +168,17 @@ class Handler(BaseHTTPRequestHandler):
                 self._headers(200,len(body),"text/html; charset=utf-8",
                     "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; object-src 'none'; frame-ancestors 'self'")
                 self.wfile.write(body)
-            elif path in ("/app.css","/app.js"):
+            elif path in ("/app.css","/app.js","/i18n.js"):
                 asset=STATIC.joinpath(path[1:]).read_bytes()
                 self._headers(200,len(asset),"text/css; charset=utf-8" if path.endswith(".css") else "application/javascript; charset=utf-8")
                 self.wfile.write(asset)
             elif path=="/api/config":
                 self._json(200,{"app":"PersonaQA","version":__version__,"cases":CASES,"methods":METHODS,"projects":PROJECTS,
                                 "research_available":jobs.research_available,"key_available":jobs.key_available,
-                                "browser_status":jobs.browser_status})
+                                "browser_status":jobs.browser_status,"model_connection":jobs.model_connection,
+                                "model_providers":PROVIDERS,"research_model_available":jobs.research_model_available,
+                                "directory_picker_available":os.name=="nt","workflow_demo":DEMO_WORKFLOW,
+                                "visual_preferences":jobs.visual_preferences})
             elif path=="/api/jobs":
                 self._json(200,jobs.listing())
             elif path=="/api/comparisons":
@@ -180,6 +210,18 @@ class Handler(BaseHTTPRequestHandler):
                     raise ValueError("请填写有效的密钥。")
                 available=self.server.jobs.set_key(data["key"])
                 self._json(200,{"key_available":available})
+            elif path=="/api/config/model":
+                connection=self.server.jobs.set_model(data)
+                self._json(200,{"model_connection":connection,"key_available":self.server.jobs.key_available,
+                                "research_model_available":self.server.jobs.research_model_available})
+            elif path=="/api/config/models":
+                self._json(200,{"models":self.server.jobs.available_models(data)})
+            elif path=="/api/config/preferences":
+                self._json(200,{"visual_preferences":self.server.jobs.set_visual_preferences(data)})
+            elif path=="/api/project/pick-directory":
+                if data!={}:
+                    raise ValueError("目录选择请求格式无效。")
+                self._json(200,{"path":choose_project_directory()})
             elif len(parts)==4 and parts[:2]==["api","jobs"] and parts[3]=="cancel":
                 self._json(200,self.server.jobs.cancel(parts[2]))
             else:self._json(404,{"error":"未知操作。"})

@@ -15,6 +15,7 @@ import tempfile
 import threading
 import time
 from urllib.request import Request, urlopen
+from urllib.error import HTTPError
 from zipfile import ZipFile
 
 
@@ -29,7 +30,8 @@ def unpack(archive, target):
 
 def launcher_env():
     env={**os.environ,"PYTHONUTF8":"1","PYTHONIOENCODING":"utf-8"}
-    for name in ("OPENAI_API_KEY","PYTHONPATH","PYTHONHOME","PLAYWRIGHT_BROWSERS_PATH"):
+    for name in ("OPENAI_API_KEY","ANTHROPIC_API_KEY","GEMINI_API_KEY","GOOGLE_API_KEY",
+                 "PERSONAQA_MODEL_CONFIG","PYTHONPATH","PYTHONHOME","PLAYWRIGHT_BROWSERS_PATH"):
         env.pop(name,None)
     return env
 
@@ -89,6 +91,8 @@ def verify_launcher(root, output, version):
         config=api(origin,"/api/config")
         assert config["app"]=="PersonaQA" and config["version"]==version
         assert len(config["cases"])==28 and not config["research_available"] and not config["key_available"]
+        assert not config["model_connection"]["configured"]
+        assert set(config["model_providers"])=={"openai","openai-compatible","anthropic","gemini"}
         archived=api(origin,"/api/comparisons")
         assert {item["name"]:item["rows"] for item in archived}=={
             "generations-sol-final":72, "generation-probes-sol-final":36,
@@ -101,8 +105,21 @@ def verify_launcher(root, output, version):
         assert second.returncode==0 and f"already running {origin}" in second.stdout,second.stdout
 
         dummy="sk-"+"preview_dummy_"*3
-        assert api(origin,"/api/config/key",{"key":dummy},token)=={"key_available":True}
-        assert api(origin,"/api/config/key",{"key":""},token)=={"key_available":False}
+        for provider in config["model_providers"]:
+            endpoint="http://127.0.0.1:9999/v1" if provider=="openai-compatible" else ""
+            receipt=api(origin,"/api/config/model",{"provider":provider,"model":"preview-model",
+                        "key":dummy,"base_url":endpoint},token)
+            assert receipt["model_connection"]["configured"] and receipt["model_connection"]["provider"]==provider
+            assert dummy not in json.dumps(receipt)
+        assert not api(origin,"/api/config/model",{"clear":True},token)["model_connection"]["configured"]
+        for provider in ("configured","mock"):
+            try:
+                api(origin,"/api/jobs",{"kind":"case","mode":"explore","case":"base",
+                    "controller":"single","provider":provider,"online_consent":True,
+                    "allow_unknown_cost":True},token)
+                raise AssertionError("An agent was admitted without a real model connection.")
+            except HTTPError as denied:
+                assert denied.code==400
 
         doctor,doctor_progress=await_job(origin,api(origin,"/api/jobs",{"kind":"doctor"},token))
         assert doctor["state"]=="completed",doctor
@@ -118,24 +135,51 @@ def verify_launcher(root, output, version):
         assert replay["state"]=="completed",replay
         jobs=root/"runs"/"workbench"
         assert json.loads((jobs/replay["id"]/"evidence"/"replay.json").read_text("utf-8"))["status"]=="REPRODUCED"
-        mock_runs={}
-        mock_progress={}
-        for controller in ("single","multi"):
-            explore,observed=await_job(origin,api(origin,"/api/jobs",{
-                "kind":"case","mode":"explore","case":"base","controller":controller,"provider":"mock"},token))
-            manifest=json.loads((jobs/explore["id"]/"evidence"/"manifest.json").read_text("utf-8"))
-            assert explore["state"]=="completed" and manifest["verdict"]=="PASS",manifest
-            assert manifest["engine"]=="browser" and manifest["provider"]=="mock" and manifest["browser_closed"]
-            assert manifest["model_calls"]==manifest["model_responses"]==manifest["charged_micros"]==0
-            mock_runs[controller]={key:manifest[key] for key in (
-                "engine","provider","controller","verdict","observations","model_calls","charged_micros")}
-            mock_progress[controller]=observed
+        explore,script_progress=await_job(origin,api(origin,"/api/jobs",{
+            "kind":"case","mode":"explore","case":"base","controller":"script"},token))
+        script_manifest=json.loads((jobs/explore["id"]/"evidence"/"manifest.json").read_text("utf-8"))
+        assert explore["state"]=="completed" and script_manifest["verdict"]=="PASS",script_manifest
+        assert script_manifest["engine"]=="browser" and not script_manifest["provider"] and script_manifest["browser_closed"]
+        assert script_manifest["model_calls"]==script_manifest["model_responses"]==script_manifest["charged_micros"]==0
+
+        demo=root/"Portable project fixture"
+        demo.mkdir()
+        (demo/"index.html").write_text('<h1>PersonaQA sample</h1><a href="/about.html">About</a>',encoding="utf-8")
+        (demo/"about.html").write_text('<h1>About the project</h1><a href="/">Home</a>',encoding="utf-8")
+        project,project_progress=await_job(origin,api(origin,"/api/jobs",{
+            "kind":"project","source":"local","target":str(demo),"serve_mode":"auto",
+            "max_pages":2,"strategy":"script","checks":[{"path":"/","text":"PersonaQA sample"},
+            {"path":"/about.html","text":"About the project"}]},token))
+        assert project["state"]=="completed" and project["summary"]["verdict"]=="PASS",project
+        project_manifest=json.loads((jobs/project["id"]/"evidence"/"manifest.json").read_text("utf-8"))
+        assert project_manifest["engine"]=="browser" and project_manifest["n_pages"]==2
+        assert project_manifest["model_calls"]==0
+        assert (jobs/project["id"]/"evidence"/"report.html").is_file()
+        contract=config["workflow_demo"]
+        workflow_spec={"kind":"project","test_mode":"workflow","source":"demo","strategy":"script",
+                       "workflow":contract}
+        assert len(contract["roles"])==3 and len(contract["steps"])>10
+        try:
+            api(origin,"/api/jobs",{**workflow_spec,"strategy":"multi","provider":"configured",
+                "online_consent":True,"allow_unknown_cost":True},token)
+            raise AssertionError("A workflow agent was admitted without a real model.")
+        except HTTPError as denied:
+            assert denied.code==400
+        workflow,workflow_progress=await_job(origin,api(origin,"/api/jobs",workflow_spec,token))
+        assert workflow["state"]=="completed" and workflow["summary"]["verdict"]=="PASS",workflow
+        assert workflow["summary"]["engine"]=="browser" and workflow["summary"]["model_calls"]==0
+        assert workflow["progress"]["done"]==workflow["progress"]["total"]==len(contract["steps"])
+        assert {"steps.json","roles.json","workflow.json","report.html"}<=set(workflow["files"])
+        faulty,faulty_progress=await_job(origin,api(origin,"/api/jobs",{**workflow_spec,"demo_fault":True},token))
+        assert faulty["state"]=="defect" and faulty["summary"]["verdict"]=="FAIL",faulty
         for entry in jobs.rglob("*"):
             if entry.is_file() and entry.suffix in (".json",".jsonl",".log"):
                 assert dummy.encode() not in entry.read_bytes(),entry
         shutil.copytree(jobs,output/"workbench",ignore=shutil.ignore_patterns(".workbench.lock",".workbench-address.json"))
         (output/"progress.json").write_text(json.dumps({"doctor":doctor_progress,"case":run_progress,
-                                                      "replay":replay_progress,"mock":mock_progress},ensure_ascii=False,indent=2),encoding="utf-8")
+                                                      "replay":replay_progress,"script":script_progress,
+                                                      "project":project_progress,"workflow":workflow_progress,
+                                                      "faulty_workflow":faulty_progress},ensure_ascii=False,indent=2),encoding="utf-8")
         visual_env=launcher_env()
         visual_env["PLAYWRIGHT_BROWSERS_PATH"]=str(root/"browsers")
         subprocess.run([root/"runtime"/"python.exe","-B",str(Path(__file__).resolve()),
@@ -144,7 +188,11 @@ def verify_launcher(root, output, version):
         return {"doctor":doctor["state"],"case":run["summary"],"replay":replay["state"],
                 "single_instance":True,"credential_session_only":True,
                 "archived_comparisons":{item["name"]:item["rows"] for item in archived},
-                "mock_exploration":mock_runs,
+                "no_model_agent_denied":True,"model_configuration_providers":config["model_providers"],
+                "script_exploration":{key:script_manifest[key] for key in ("engine","controller","verdict","observations","model_calls")},
+                "project":{key:project_manifest[key] for key in ("engine","verdict","n_pages","model_calls")},
+                "workflow":{"healthy":workflow["summary"],"faulty":faulty["summary"],"declared_roles":len(contract["roles"]),
+                            "declared_steps":len(contract["steps"])},
                 "visual":json.loads((output/"ui"/"checks.json").read_text("utf-8"))}
     finally:
         if process.poll() is None:
@@ -166,6 +214,33 @@ def verify_ui(origin, output):
             expect(page.locator("#setup-browser-status")).to_have_text("已验证",timeout=15000)
             expect(page.locator("#setup-example")).to_be_enabled()
             page.screenshot(path=output/"01-setup.png",full_page=True)
+            page.locator('input[name="kind"][value="case"]').check()
+            assert page.locator('#case-method option[value="single"]').is_disabled()
+            assert page.locator('#case-method option[value="multi"]').is_disabled()
+            page.locator('input[name="kind"][value="project"]').check()
+            expect(page.locator("#project-fields")).to_be_visible()
+            page.locator("#ui-language").select_option("en")
+            expect(page.locator("html")).to_have_attribute("lang","en")
+            page.locator("#theme-toggle").click()
+            expect(page.locator("html")).to_have_attribute("data-theme","dark")
+            page.screenshot(path=output/"05-english-dark-project.png",full_page=True)
+            page.locator("#ui-language").select_option("zh-Hant")
+            expect(page.locator("html")).to_have_attribute("lang","zh-Hant")
+            page.wait_for_function("""async () => {
+                const p=(await (await fetch('/api/config')).json()).visual_preferences;
+                return p && p.language==='zh-Hant' && p.theme==='dark';
+            }""",timeout=15000)
+            page.reload()
+            expect(page.locator("html")).to_have_attribute("lang","zh-Hant")
+            expect(page.locator("html")).to_have_attribute("data-theme","dark")
+            page.screenshot(path=output/"06-traditional-dark.png",full_page=True)
+            page.locator("#ui-language").select_option("zh-CN")
+            page.locator("#theme-toggle").click()
+            expect(page.locator("html")).to_have_attribute("data-theme","light")
+            page.wait_for_function("""async () => {
+                const p=(await (await fetch('/api/config')).json()).visual_preferences;
+                return p && p.language==='zh-CN' && p.theme==='light';
+            }""",timeout=15000)
             page.locator('[data-page="comparison"]').click()
             expect(page.locator("#comparison-page")).to_be_visible()
             archived_option=page.locator('#comparison-batch option[value^="generations-sol-final"]')
@@ -176,6 +251,11 @@ def verify_ui(origin, output):
             page.locator('[data-page="history"]').click()
             expect(page.locator("#history-page")).to_be_visible()
             page.screenshot(path=output/"03-history.png",full_page=True)
+            page.locator('[data-page="about"]').click()
+            expect(page.locator("#about-page")).to_be_visible()
+            expect(page.locator("#about-page")).to_contain_text("Reizen721")
+            expect(page.locator('#about-page a[href="https://github.com/Reizen721/PersonaQA/releases"]')).to_have_count(1)
+            page.screenshot(path=output/"07-about.png",full_page=True)
             mobile=browser.new_page(viewport={"width":375,"height":820},device_scale_factor=1,
                                     reduced_motion="reduce",is_mobile=True,has_touch=True)
             mobile.on("pageerror",lambda error: errors.append(str(error)))
@@ -187,7 +267,10 @@ def verify_ui(origin, output):
         finally:
             browser.close()
     (output/"checks.json").write_text(json.dumps({"status":"PASS","desktop":True,"mobile":True,
-                                                 "comparison_methods":9,"page_errors":errors},indent=2),
+                                                 "comparison_methods":9,"page_errors":errors,
+                                                 "languages":["zh-CN","zh-Hant","en"],
+                                                 "themes":["light","dark"],"visual_preferences_persisted":True,
+                                                 "project_form":True,"agent_requires_model":True,"about":True},indent=2),
                                       encoding="utf-8")
 
 
@@ -195,7 +278,7 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument("--archive",type=Path)
     parser.add_argument("--output",type=Path,required=True)
-    parser.add_argument("--version",default="0.3.0rc4")
+    parser.add_argument("--version",default="0.3.0rc5")
     parser.add_argument("--visual-origin")
     parser.add_argument("--full",action="store_true")
     args=parser.parse_args()

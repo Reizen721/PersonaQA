@@ -18,18 +18,37 @@ The AI can decide what to do. The recorded browser state and test rules decide w
 
 ## Download the Windows preview
 
-The current preview is **0.3.0rc4**. It bundles Python, Playwright and Chromium for Windows x64.
+The current preview is **0.3.0rc5**. It bundles Python, Playwright and Chromium for Windows x64.
 
-1. Download the ZIP from the [preview release](https://github.com/Reizen721/PersonaQA/releases/tag/v0.3.0rc4).
+1. Download the ZIP from the [preview release](https://github.com/Reizen721/PersonaQA/releases/tag/v0.3.0rc5).
 2. Extract the whole folder to a location where you can write files.
 3. Double-click `Start-PersonaQA.cmd`. Keep the launcher open while you use the workbench.
-4. Check the browser in the setup panel and run the built-in example.
+4. Check the browser in the setup panel and run the built-in three-role approval demo or W17 example.
 
-The example works offline with no API key. When you need a model, configure your own key in the workbench. It stays in the running session. Reports and screenshots are saved locally.
+The example works offline with no API key. To use a single or multi-agent strategy, configure a real model connection in the workbench. Choose OpenAI, an OpenAI-compatible endpoint, Anthropic or Gemini, and enter the model ID you want to use. Your key stays in the running session. Online runs require your consent and have request and output-token limits. The UI identifies models without a pinned price. Reports and screenshots are saved locally.
 
-The workbench shows actual execution progress, active components, results, evidence and replay. It also includes saved comparison results from our earlier research.
+The workbench shows actual execution progress, active components, results, evidence and replay. It also includes saved comparison results from our earlier research. Choose English, Simplified Chinese or Traditional Chinese and a light or dark theme.
 
 ![PersonaQA workbench](docs/workbench-preview.png)
+
+## Test your own multi-role workflow
+
+Choose **Project test** in the workbench, select a local folder or paste a public GitHub repository URL. PersonaQA downloads public repositories at a recorded commit. It can serve an existing static site or built frontend folder locally. For an application with a running development server, enter its loopback URL.
+
+Define the business workflow with the people involved, their ordered actions and the expected results. Each role receives a separate browser context and retains its own session. An ordered contract might ask one person to submit a request, another to approve it, and the requester to confirm the updated state.
+
+The included approval demo is a working local application with a requester, reviewer and observer. Load its editable eighteen-step contract to see how the roles, actions, model-choice steps and business assertions fit together. Its optional fault mode deliberately loses an approval so you can inspect the failed assertion and evidence.
+
+- **Inputs** are your project, role definitions, test interactions, expected business outcomes and execution strategy.
+- **Outputs** are the source revision, the role and step records, independent assertions, screenshots, findings and an acceptance verdict. Sensitive input can be marked as session-only.
+
+Run the declared steps using the script strategy, or connect a real model to select from explicitly declared alternatives. The single-agent strategy uses a common decision context. The multi-agent strategy makes role-scoped decisions using each role's own visible observations and the allowed operations. Business assertions independently decide whether the workflow passed.
+
+### Page scan
+
+The generic browser test checks reachable pages, HTTP status, JavaScript errors, visible controls and any visible-text checks you provide. The model-guided strategy can prioritize links from the actual browser observations. A deterministic checker produces the test verdict.
+
+Page scans use fresh browser contexts and bounded read-only navigation. You can authorize particular HTTPS hosts for static assets if your site relies on a CDN. Dynamic applications need a running server. Multi-user acceptance uses the role contract and business assertions that you provide.
 
 ## Run from source
 
@@ -64,7 +83,7 @@ For the two public application benchmarks, prepare the pinned ZenAnalysis and pe
 .\.venv\Scripts\python -m experiments.project_bench.bootstrap
 ```
 
-This step requires Git, Node.js, npm and network access. It builds the pinned originals and separate fault-injected copies. After preparation, select **策略实验** in the workbench. Set your session API key in the setup panel or provide `OPENAI_API_KEY` in the local launch environment. The browser tests use local copies. The portable preview includes the built-in W17 workflow; run new external application experiments from the prepared source checkout.
+This step requires Git, Node.js, npm and network access. It builds the pinned originals and separate fault-injected copies. After preparation, select **策略实验** in the workbench. Repeating the historic modeled comparison requires the original OpenAI GPT-6.2 Sol model. W17 and generic project testing use your configured provider and model. The portable preview includes the built-in W17 workflow, generic project testing and the saved comparison summaries.
 
 ## Results
 
@@ -90,7 +109,7 @@ Different tasks favor different methods. V4 matched the reference script on the 
 
 ## Current limits
 
-The built-in acceptance flow is W17. New applications need adapters and business rules. The ZenAnalysis and blog experiments reuse one user workspace across QA roles. The Gitea and Vikunja study uses separate local test accounts.
+The built-in acceptance flow is W17. Custom multi-role workflows work with local web applications through declared interactions and assertions. Complex application-specific protocols may need adapters. The ZenAnalysis and blog experiments reuse one user workspace across QA roles. The Gitea and Vikunja study uses separate local test accounts.
 
 The project is still a local research and engineering preview. We are testing which AI strategies actually improve software testing, including cases where a simple script or single agent performs better.
 
@@ -104,3 +123,5 @@ The project is still a local research and engineering preview. We are testing wh
 - `docs/` – technical notes and benchmark summaries
 
 All included test accounts and fixtures are fictional. Keep API keys, browser profiles and private test data outside the repository.
+
+Maintained by [Reizen721](https://github.com/Reizen721).

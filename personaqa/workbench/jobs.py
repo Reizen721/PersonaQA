@@ -15,6 +15,8 @@ from pathlib import Path
 from statistics import median
 
 from ..fixtures.w17 import CASES
+from ..providers.openai import MODEL as LEGACY_MODEL
+from .fileio import write_json as write
 from .progress import completed_rows, job_progress
 
 METHODS = ("script", "weak_prompt", "strong_prompt", "single_agent",
@@ -38,13 +40,6 @@ def load(path, default=None):
         return default
 
 
-def write(path, obj):
-    path.parent.mkdir(parents=True, exist_ok=True)
-    temp = path.with_suffix(".tmp")
-    temp.write_text(json.dumps(obj, ensure_ascii=False, indent=2), encoding="utf-8")
-    os.replace(temp, path)
-
-
 def integer(value, low, high, label):
     if type(value) is not int or not low <= value <= high:
         raise ValueError(f"{label} 必须在 {low}–{high} 范围内。")
@@ -58,8 +53,28 @@ def choose(value, options, label):
 
 
 def live_job(spec):
-    return spec.get("provider") == "openai" or (
+    return spec.get("provider") in ("openai", "configured") or (
         spec.get("kind") == "research" and any(m != "script" for m in spec.get("methods", ())))
+
+
+def separate_workflow_secrets(workflow):
+    """Persist a reproducible contract while keeping marked form inputs in memory."""
+    secrets={}
+    free_text=[role["name"] for role in workflow["roles"]]
+    for index,step in enumerate(workflow["steps"]):
+        if step.get("sensitive") is True:
+            secrets[str(index)]=step["value"]
+        else:
+            free_text.append(step.get("value",""))
+        free_text.extend(step.get(field,"") for field in ("target","note","intent"))
+        for candidate in step.get("allowed",[]):
+            free_text.extend(candidate.get(field,"") for field in ("target","label"))
+    for secret in secrets.values():
+        if secret and any(secret==value or (len(secret)>=4 and secret in value) for value in free_text):
+            raise ValueError("敏感输入请只填写在标记为敏感的步骤中，勿重复出现在断言、目标或说明中。")
+    for index in secrets:
+        workflow["steps"][int(index)]["value"]="[session secret]"
+    return secrets
 
 
 def doctor_result(path):
@@ -156,12 +171,21 @@ class Jobs:
         self.directory.mkdir(parents=True, exist_ok=True)
         self.workspace = workspace.resolve() if workspace else None
         self.jobs = {}
+        self._workflow_secrets = {}
         self.process = None
         self.active = None
         self.condition = threading.Condition(threading.RLock())
         self.closing = False
+        saved=load(self.directory/"preferences.json")
+        self._visual_preferences=(saved if isinstance(saved,dict) and
+                                  set(saved)=={"language","theme"} and
+                                  saved["language"] in ("zh-CN","zh-Hant","en") and
+                                  saved["theme"] in ("light","dark") else None)
         key = os.environ.get("OPENAI_API_KEY", "").strip()
-        self._key = key if API_KEY.fullmatch(key) else ""
+        self._model = None
+        if API_KEY.fullmatch(key):
+            from .model_provider import ModelConfig
+            self._model = ModelConfig("openai", LEGACY_MODEL, "", key)
         for path in self.directory.glob("*/job.json"):
             job = load(path)
             if isinstance(job,dict) and re.fullmatch(r"[a-f0-9]{32}",path.parent.name) and job.get("id")==path.parent.name:
@@ -175,7 +199,72 @@ class Jobs:
     @property
     def key_available(self):
         with self.condition:
-            return bool(self._key)
+            return bool(self._model and self._model.key)
+
+    @property
+    def model_connection(self):
+        with self.condition:
+            if self._model is None:
+                return {"configured":False,"provider":None,"model":None,"base_url":None,"price_known":False}
+            return self._model.public()
+
+    @property
+    def visual_preferences(self):
+        with self.condition:
+            return dict(self._visual_preferences) if self._visual_preferences else None
+
+    def set_visual_preferences(self,data):
+        if not isinstance(data,dict) or set(data)!={"language","theme"}:
+            raise ValueError("无效的界面偏好。")
+        clean={"language":choose(data["language"],("zh-CN","zh-Hant","en"),"界面语言"),
+               "theme":choose(data["theme"],("light","dark"),"界面主题")}
+        with self.condition:
+            write(self.directory/"preferences.json",clean)
+            self._visual_preferences=clean
+            return dict(clean)
+
+    @property
+    def research_model_available(self):
+        with self.condition:
+            return bool(self._model and self._model.provider=="openai" and
+                        self._model.base_url=="https://api.openai.com/v1" and
+                        self._model.model=="gpt-6.2-sol" and self._model.key)
+
+    def set_model(self, data):
+        """Keep provider configuration and credentials in the server session only."""
+        if not isinstance(data,dict):
+            raise ValueError("模型连接格式无效。")
+        with self.condition:
+            if any(j["state"] in ACTIVE and live_job(j["spec"]) for j in self.jobs.values()):
+                raise ValueError("在线任务仍在队列中或运行中，请完成或取消后更换模型连接。")
+            if set(data)=={"clear"} and data["clear"] is True:
+                self._model=None
+                return self.model_connection
+            self._model=self.requested_model(data)
+            return self.model_connection
+
+    def requested_model(self, data, *, discovery=False):
+        from .model_provider import DEFAULT_BASES, ModelConfig
+        if (not isinstance(data,dict) or set(data)!={"provider","model","base_url","key"}
+                or not all(isinstance(v,str) for v in data.values())):
+            raise ValueError("请填写模型连接配置。")
+        provider,model,base_url,key=(data[k].strip() for k in ("provider","model","base_url","key"))
+        current=self._model
+        if (not key and current and provider==current.provider and
+                (base_url or DEFAULT_BASES.get(provider,"")).rstrip("/")==current.base_url.rstrip("/")):
+            key=current.key
+        return ModelConfig(provider,model or ("model-discovery" if discovery else ""),base_url,key)
+
+    def available_models(self, data):
+        """Fetch model metadata only when the local user requests discovery."""
+        from ..providers import ProviderError
+        from .model_provider import discover_models
+        with self.condition:
+            config=self.requested_model(data,discovery=True)
+        try:
+            return discover_models(config)
+        except ProviderError as exc:
+            raise ValueError(f"无法获取模型列表（{exc.code}），可以直接填写模型 ID。") from None
 
     def set_key(self, value: str):
         """Configure a session-only credential. Format validation costs no API call."""
@@ -184,12 +273,26 @@ class Jobs:
         value = value.strip()
         if value and not API_KEY.fullmatch(value):
             raise ValueError("API 密钥格式无效，应为 sk- 开头的密钥。")
-        with self.condition:
-            if value != self._key and any(j["state"] in ACTIVE and live_job(j["spec"])
-                                          for j in self.jobs.values()):
-                raise ValueError("在线任务仍在队列中或运行中，请完成或取消该任务后更换密钥。")
-            self._key = value
-            return bool(self._key)
+        if value:
+            self.set_model({"provider":"openai","model":LEGACY_MODEL,"base_url":"","key":value})
+        else:
+            self.set_model({"clear":True})
+        return self.key_available
+
+    def online_options(self, clean, spec, *, project=False):
+        if not self._model or spec.get("online_consent") is not True:
+            raise ValueError("在线智能体需要先配置真实模型连接并确认本次调用。")
+        public=self._model.public()
+        clean.update(provider="configured",model_connection=public,
+                     max_calls=integer(spec.get("max_calls",4 if project else 12),1,20 if project else 50,"模型调用次数"),
+                     max_output_tokens=integer(spec.get("max_output_tokens",2048),128,8192,"单次输出 token 上限"),
+                     online_consent=True)
+        if public["price_known"]:
+            clean["max_micros"]=integer(spec.get("max_micros"),1,100_000_000,"费用微美元上限")
+        else:
+            if spec.get("allow_unknown_cost") is not True:
+                raise ValueError("当前模型费率未锁定，请确认按调用次数和 token 上限执行。")
+            clean["allow_unknown_cost"]=True
 
     @property
     def browser_status(self):
@@ -238,10 +341,10 @@ class Jobs:
     def persist(self, job):
         write(self.directory/job["id"]/"job.json",job)
 
-    def submit(self, spec):
+    def normalize(self, spec):
         if not isinstance(spec,dict):
             raise ValueError("任务格式错误。")
-        kind=choose(spec.get("kind"),("suite","case","research","replay","doctor"),"任务类型")
+        kind=choose(spec.get("kind"),("suite","case","project","research","replay","doctor"),"任务类型")
         clean={"kind":kind}
         if kind=="suite":
             clean["repeat"]=integer(spec.get("repeat",1),1,3,"重复次数")
@@ -249,13 +352,29 @@ class Jobs:
             clean["case"]=choose(spec.get("case"),CASES,"测试场景")
             clean["mode"]=choose(spec.get("mode","reference"),("reference","explore"),"执行模式")
             clean["controller"]=choose(spec.get("controller","script"),("script","single","multi"),"控制器")
-            clean["provider"]=choose(spec.get("provider","mock"),("mock","openai"),"模型接口")
-            if clean["mode"]=="reference" and (clean["controller"]!="script" or clean["provider"]!="mock"):
-                raise ValueError("固定回归使用无需模型的脚本。")
-            if clean["provider"]=="openai":
-                if clean["controller"]=="script" or not self.key_available:
-                    raise ValueError("在线智能体需要预先配置 OPENAI_API_KEY。")
+            clean["provider"]=choose(spec.get("provider","mock"),("mock","openai","configured"),"模型接口")
+            if clean["controller"]=="script":
+                if clean["provider"]!="mock":
+                    raise ValueError("固定回归和脚本探索均无需模型。")
+            elif clean["mode"]!="explore" or clean["provider"]=="mock":
+                raise ValueError("智能体模式需要真实模型连接。")
+            elif clean["provider"]=="configured":
+                self.online_options(clean,spec)
+            elif not (self._model and self._model.price_known and self._model.key):
+                raise ValueError("此旧版调用入口需要配置原固定 OpenAI 模型。")
+            else:
                 clean["max_micros"]=integer(spec.get("max_micros"),1,100_000_000,"费用微美元上限")
+        if kind=="project":
+            mode=choose(spec.get("test_mode","scan"),("scan","workflow"),"项目测试类型")
+            if mode=="workflow":
+                from .project_workflow import validate_workflow_spec
+                clean=validate_workflow_spec(spec)
+            else:
+                from .project import validate_project_spec
+                clean=validate_project_spec(spec)
+            clean["test_mode"]=mode
+            if clean.get("strategy") in ("ai","single","multi"):
+                self.online_options(clean,spec,project=True)
         if kind=="research":
             if not self.research_available:
                 raise ValueError("工作区尚未准备两个项目的原版、变体及静态资源镜像。")
@@ -267,8 +386,10 @@ class Jobs:
                 raise ValueError("请选择至少一种有效执行策略。")
             clean["methods"]=methods
             clean["repeat"]=integer(spec.get("repeat",1),1,3,"重复次数")
-            if any(m!="script" for m in methods) and (not self.key_available or spec.get("online_consent") is not True):
-                raise ValueError("模型对照需配置 API 密钥并确认本次在线调用。")
+            if any(m!="script" for m in methods):
+                if not self.research_model_available or spec.get("online_consent") is not True:
+                    raise ValueError("重跑固定研究需配置 OpenAI gpt-6.2-sol 并确认本次在线调用。")
+                clean["model_connection"]=self.model_connection
         if kind=="replay":
             source=self.jobs.get(spec.get("source"))
             if not source or source["state"] not in ("completed","defect","unknown") or source["spec"]["kind"] not in ("case","suite"):
@@ -278,15 +399,28 @@ class Jobs:
             clean["case"]=choose(spec.get("case",source_spec.get("case")),CASES,"案例")
             clean["attempt"]=integer(spec.get("attempt",1),1,source_spec.get("repeat",1),"重复轮次")
             clean["mode"]=source_spec.get("mode","reference")
+            if source_spec.get("provider")=="configured":
+                clean["connected_replay"]=True
             if source_spec["kind"]=="case" and clean["case"]!=source_spec["case"]:
                 raise ValueError("所选案例与原始记录不符。")
-        job={"id":uuid.uuid4().hex,"created":now(),"state":"queued","spec":clean,
-             "started":None,"finished":None,"exit_code":None}
+        return clean
+
+    def submit(self, spec):
         with self.condition:
-            if live_job(clean) and not self._key:
-                raise ValueError("在线任务需要先配置 API 密钥。")
+            clean=self.normalize(spec)
+            job={"id":uuid.uuid4().hex,"created":now(),"state":"queued","spec":clean,
+                 "started":None,"finished":None,"exit_code":None}
+            if clean.get("test_mode")=="workflow":
+                secrets=separate_workflow_secrets(clean["workflow"])
+                if secrets:
+                    self._workflow_secrets[job["id"]]=secrets
             self.jobs[job["id"]]=job
-            self.persist(job)
+            try:
+                self.persist(job)
+            except OSError:
+                self.jobs.pop(job["id"],None)
+                self._workflow_secrets.pop(job["id"],None)
+                raise
             self.condition.notify()
         return self.detail(job["id"])
 
@@ -300,11 +434,28 @@ class Jobs:
         if kind=="suite":
             return command+["suite","--scenario","w17","--engine","browser","--repeat",str(spec["repeat"]),"--out",str(out)]
         if kind=="case":
+            if spec["provider"]=="configured":
+                command=[sys.executable,"-X","utf8","-B","-m","personaqa.workbench.model_run",
+                         "--case",spec["case"],"--controller",spec["controller"],"--out",str(out),
+                         "--max-calls",str(spec["max_calls"]),"--max-output-tokens",str(spec["max_output_tokens"])]
+                if "max_micros" in spec:command+=["--max-micros",str(spec["max_micros"])]
+                if spec.get("allow_unknown_cost"):command+=["--allow-unknown-cost"]
+                return command
             command+=["run","--scenario","w17","--engine","browser","--case",spec["case"],"--mode",spec["mode"],
                       "--controller",spec["controller"],"--provider",spec["provider"],"--out",str(out)]
             if spec["provider"]=="openai":command+=["--max-micros",str(spec["max_micros"])]
             return command
+        if kind=="project":
+            spec_file=self.path(job["id"])/"project-spec.json"
+            write(spec_file,spec)
+            module="personaqa.workbench.project_workflow" if spec.get("test_mode")=="workflow" else "personaqa.workbench.project"
+            return [sys.executable,"-X","utf8","-B","-m",module,
+                    "--spec",str(spec_file),"--out",str(out),
+                    "--checkout",str(self.path(job["id"])/"project-source")]
         if kind=="replay":
+            if spec.get("connected_replay"):
+                return [sys.executable,"-X","utf8","-B","-m","personaqa.workbench.model_run",
+                        "--case",spec["case"],"--replay-from",str(self.evidence(spec["source"])),"--out",str(out)]
             return command+["replay","--batch",str(self.evidence(spec["source"])),"--case",spec["case"],
                             "--attempt",str(spec["attempt"]),"--mode",spec["mode"],"--out",str(out)]
         module="experiments.project_bench.generation_probes" if spec.get("research_mode")=="probes" else "experiments.project_bench.generations"
@@ -321,19 +472,31 @@ class Jobs:
                 job=next(j for j in self.jobs.values() if j["state"]=="queued")
                 job.update(state="running",started=now())
                 self.active=job["id"]
-                self.persist(job)
+                try:
+                    self.persist(job)
+                except OSError:
+                    job.update(state="error",finished=now(),message="无法保存任务记录，请检查输出目录。")
+                    self.active=None
+                    self._workflow_secrets.pop(job["id"],None)
+                    continue
             exit_code=None
             try:
                 env={**os.environ,"PYTHONUTF8":"1","PYTHONIOENCODING":"utf-8","PYTHONDONTWRITEBYTECODE":"1"}
-                env.pop("OPENAI_API_KEY",None)
+                for name in ("OPENAI_API_KEY","ANTHROPIC_API_KEY","GEMINI_API_KEY","GOOGLE_API_KEY",
+                             "PERSONAQA_MODEL_CONFIG","PERSONAQA_WORKFLOW_SECRETS"):
+                    env.pop(name,None)
                 flags={"creationflags":getattr(subprocess,"CREATE_NEW_PROCESS_GROUP",0)|getattr(subprocess,"CREATE_NO_WINDOW",0)} if os.name=="nt" else {"start_new_session":True}
                 with (self.path(job["id"])/"run.log").open("wb") as log:
                     with self.condition:
                         if job["state"]=="cancelled":
                             self.active=None
                             continue
-                        if live_job(job["spec"]):
-                            env["OPENAI_API_KEY"] = self._key
+                        if job["spec"].get("provider")=="configured":
+                            env["PERSONAQA_MODEL_CONFIG"]=self._model.env_payload()
+                        elif live_job(job["spec"]):
+                            env["OPENAI_API_KEY"]=self._model.key
+                        if job["id"] in self._workflow_secrets:
+                            env["PERSONAQA_WORKFLOW_SECRETS"]=json.dumps(self._workflow_secrets.pop(job["id"]),ensure_ascii=False)
                         self.process=subprocess.Popen(self.command(job),cwd=self.workspace,env=env,
                                                       stdout=log,stderr=subprocess.STDOUT,**flags)
                         process=self.process
@@ -344,10 +507,14 @@ class Jobs:
                 with self.condition:
                     self.process=None
                     self.active=None
+                    self._workflow_secrets.pop(job["id"],None)
                     if job["state"]!="cancelled":
                         job["state"]=self._classify(job,exit_code)
                     job.update(exit_code=exit_code,finished=now())
-                    self.persist(job)
+                    try:
+                        self.persist(job)
+                    except OSError:
+                        job["message"]="任务已返回，但无法保存任务元数据，请检查输出目录。"
 
     def _classify(self,job,code):
         kind=job["spec"]["kind"]
@@ -356,6 +523,13 @@ class Jobs:
             return "completed" if code==0 and (evidence/"results.json").is_file() else "error"
         if kind=="doctor":
             return "completed" if code==0 else "error"
+        if kind=="project":
+            manifest=load(evidence/"manifest.json",{})
+            verdict=manifest.get("verdict")
+            expected={"PASS":0,"FAIL":1,"UNKNOWN":2,"ERROR":3}
+            if expected.get(verdict)!=code:
+                return "error"
+            return {"PASS":"completed","FAIL":"defect","UNKNOWN":"unknown","ERROR":"error"}.get(verdict,"error")
         if job["spec"].get("mode")=="explore" and kind=="case":
             manifest=load(evidence/"manifest.json",{})
             return {"PASS":"completed","FAIL":"defect","UNKNOWN":"unknown","ERROR":"error"}.get(manifest.get("verdict"),"error")
@@ -381,6 +555,7 @@ class Jobs:
             if job["state"] not in ACTIVE:return self.detail(job_id)
             if self.active==job_id and self.process:
                 self._terminate(self.process)
+            self._workflow_secrets.pop(job_id,None)
             job.update(state="cancelled",finished=now())
             self.persist(job)
             self.condition.notify()
@@ -398,10 +573,18 @@ class Jobs:
         else:job["log"]=""
         manifest=load(evidence/"manifest.json",{})
         job["summary"]={k:manifest[k] for k in ("status","verdict","counts","observations","n_differences",
-                            "execution_errors","reason","model","model_calls","browser_versions","case","controller")
+                            "execution_errors","reason","model","model_calls","browser_versions","case","controller",
+                            "provider","engine","model_responses","cost_status","n_pages","n_findings","scope",
+                            "browser_version","model_connection","model_budget","replay","asset_hosts",
+                            "allowed_external_requests","blocked_requests","n_roles","n_steps",
+                            "steps_passed","steps_failed","assertions_passed","assertions_failed",
+                            "role_isolation","workflow_signature","role_count","planned_steps",
+                            "model_execution","model_decisions","assertion_counts")
                             if k in manifest}
         for name in ("report.html","manifest.json","results.json","diff.json","replay.json","junit.xml",
-                     "findings.json","events.jsonl","runs.jsonl","decisions.json"):
+                     "findings.json","events.jsonl","runs.jsonl","decisions.json","pages.json","checks.json",
+                     "progress.json","model-receipts.json","steps.json","roles.json","workflow.json",
+                     "replay-plan.json"):
             if (evidence/name).is_file():job.setdefault("files",[]).append(name)
         if job["spec"]["kind"]=="research":
             job["comparison"]=generation_results(evidence)
@@ -419,6 +602,13 @@ class Jobs:
                 keys+=("screenshot",)
             job["events"]=[{k:e[k] for k in keys if k in e}
                            for e in events[-24:] if isinstance(e,dict)]
+        elif job["spec"].get("test_mode")=="workflow":
+            steps=load(evidence/"steps.json",[])
+            if isinstance(steps,list):
+                job["workflow_steps"]=steps[-60:]
+            roles=load(evidence/"roles.json",[])
+            if isinstance(roles,list):
+                job["workflow_roles"]=roles[:6]
         return job
 
     def activity(self, job):
