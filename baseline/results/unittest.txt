@@ -1,0 +1,30 @@
+test_budget (test_lab.LabTests.test_budget) ... ok
+test_calendar (test_lab.LabTests.test_calendar) ... ok
+test_missing_read (test_lab.LabTests.test_missing_read) ... ok
+test_probe_replay (test_lab.LabTests.test_probe_replay) ... ok
+test_ref (test_lab.LabTests.test_ref) ... ok
+test_repaired (test_lab.LabTests.test_repaired) ... ok
+test_unknown (test_lab.LabTests.test_unknown) ... ok
+test_v1_freeze (test_lab.LabTests.test_v1_freeze) ... ok
+test_disabled (test_regression.Controls.test_disabled) ... ok
+test_holders (test_regression.Controls.test_holders) ... ok
+test_no_proof (test_regression.Controls.test_no_proof) ... ok
+test_balance (test_user_pilot.Pilot.test_balance) ... ok
+test_http (test_user_pilot.Pilot.test_http) ... ok
+
+----------------------------------------------------------------------
+Ran 13 tests in 1.367s
+
+OK
+test_illegal_labels_and_limits (test_score.ScoreTest.test_illegal_labels_and_limits) ... ok
+test_missing_and_duplicate_attempts_rejected (test_score.ScoreTest.test_missing_and_duplicate_attempts_rejected) ... ok
+test_paired (test_score.ScoreTest.test_paired) ... ok
+test_stable_and_false_positive (test_score.ScoreTest.test_stable_and_false_positive) ... ok
+test_unknown_and_execution_failure (test_score.ScoreTest.test_unknown_and_execution_failure) ... ok
+test_ux (test_score.ScoreTest.test_ux) ... ok
+test_ux_bad_counts_and_duplicate (test_score.ScoreTest.test_ux_bad_counts_and_duplicate) ... ok
+
+----------------------------------------------------------------------
+Ran 7 tests in 0.025s
+
+OK

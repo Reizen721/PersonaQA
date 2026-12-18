@@ -75,4 +75,3 @@ The project is still a local research and engineering preview. We are testing wh
 - `docs/` – technical notes and benchmark summaries
 
 All included test accounts and fixtures are fictional. Keep API keys, browser profiles and private test data outside the repository.
-

@@ -1,0 +1,24 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "personaqa"
+version = "0.3.0rc2"
+description = "Local W17 browser acceptance, bounded exploration and evidence review"
+requires-python = ">=3.10"
+dependencies = ["playwright==1.66.0"]
+
+[project.scripts]
+personaqa = "personaqa.__main__:main"
+personaqa-workbench = "personaqa.workbench.server:main"
+
+[tool.setuptools]
+include-package-data = false
+
+[tool.setuptools.packages.find]
+include = ["personaqa*"]
+namespaces = false
+
+[tool.setuptools.package-data]
+"personaqa.workbench" = ["static/*.html", "static/*.css", "static/*.js"]

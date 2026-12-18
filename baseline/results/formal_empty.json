@@ -1,0 +1,14 @@
+{
+  "settings": {
+    "draws": 2000,
+    "seed": 20261218,
+    "min_exposed": 6,
+    "min_observed": 2
+  },
+  "qa": {
+    "status": "NO_DATA"
+  },
+  "ux": {
+    "status": "NO_DATA"
+  }
+}

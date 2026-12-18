@@ -1,0 +1,44 @@
+{
+  "source": "https://github.com/lukevella/rallly/issues/1789",
+  "interpretation": "Local wall times are assumed to refer to UTC-04 on this date, as described by the reporter.",
+  "reported": [
+    {
+      "expected": "2025-07-10 18:00",
+      "export_utc": "20250710T180000Z",
+      "offset_hours": -4,
+      "display": "2025-07-10 14:00",
+      "delta_minutes": -240,
+      "result": "CONFLICT"
+    },
+    {
+      "expected": "2025-07-10 19:30",
+      "export_utc": "20250710T193000Z",
+      "offset_hours": -4,
+      "display": "2025-07-10 15:30",
+      "delta_minutes": -240,
+      "result": "CONFLICT"
+    }
+  ],
+  "constructed_control": [
+    {
+      "expected": "2025-07-10 18:00",
+      "export_utc": "20250710T220000Z",
+      "offset_hours": -4,
+      "display": "2025-07-10 18:00",
+      "delta_minutes": 0,
+      "result": "PASS"
+    },
+    {
+      "expected": "2025-07-10 19:30",
+      "export_utc": "20250710T233000Z",
+      "offset_hours": -4,
+      "display": "2025-07-10 19:30",
+      "delta_minutes": 0,
+      "result": "PASS"
+    }
+  ],
+  "unspecified": {
+    "result": "UNKNOWN",
+    "reason": "local time convention not agreed"
+  }
+}

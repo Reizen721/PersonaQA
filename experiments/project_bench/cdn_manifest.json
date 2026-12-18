@@ -1,0 +1,44 @@
+{
+  "https://cdn.jsdelivr.net/npm/@fancyapps/ui@6.1.15/dist/fancybox/fancybox.min.css": {
+    "file": "6f9bef27ba7159385f9e9a5dbe0ad1512031aa5207262f407305d8a345831cfc",
+    "content_type": "text/css",
+    "sha256": "fcc70746b5bbdf4cd36f4affcd1b9fd7a30101c03159064727982bba9e4762dc",
+    "bytes": 33000
+  },
+  "https://cdn.jsdelivr.net/npm/@fancyapps/ui@6.1.15/dist/fancybox/fancybox.umd.min.js": {
+    "file": "f3f02e80a29ef6df65657af45ef1efd066eda94b077c0c4154cd9fd449b0f4ca",
+    "content_type": "application/javascript",
+    "sha256": "1b209012ca512374310290e943837d6d399bcdef838fac3b8e8a0360325c5da9",
+    "bytes": 108366
+  },
+  "https://cdn.jsdelivr.net/npm/@fortawesome/fontawesome-free@7.3.1/css/all.min.css": {
+    "file": "230d8abfe4908a8935f47b76aee6ded10f7679fa32a06e9fc0e5441a6b82ac2b",
+    "content_type": "text/css",
+    "sha256": "e0b69df26e19596d4b81bf7eb0c54b6047e7221ec18d5d4d40c11eefd3ef8a4b",
+    "bytes": 90336
+  },
+  "https://cdn.jsdelivr.net/npm/instant.page@5.2.0/instantpage.min.js": {
+    "file": "c3542ea54fd444951bb5410b3a87317feaed7fc0f0f934e46bbd0513666485ec",
+    "content_type": "application/javascript",
+    "sha256": "8e4c6f7c801562e3d614795358ea65dac1baaad230ff9d7b49fa34c734f3f924",
+    "bytes": 4232
+  },
+  "https://cdn.jsdelivr.net/npm/node-snackbar@0.1.16/dist/snackbar.min.css": {
+    "file": "59f1773fb9f4f8e139273db895a64f293872c6a62b9782fc606c41f338d8e78b",
+    "content_type": "text/css",
+    "sha256": "a9fb1d56a55e28f572e7c1f1f6a0889fc36c761d93535ca2704ec1e441e2f92b",
+    "bytes": 1279
+  },
+  "https://cdn.jsdelivr.net/npm/node-snackbar@0.1.16/dist/snackbar.min.js": {
+    "file": "ccf1439a92891c39e89a331b5d1cb15f0b1a21592ab361ae4bc4f39a18fc8c22",
+    "content_type": "application/javascript",
+    "sha256": "34eaac416486ba5585e23d327c5945c24f6b985a40a115799e8746a881f28d4a",
+    "bytes": 3468
+  },
+  "https://cdn.jsdelivr.net/npm/pjax@0.2.8/pjax.min.js": {
+    "file": "ededc864e2f5f4391f7c6a7010048aaafc1b0bfcadc80b619578648faf770acd",
+    "content_type": "application/javascript",
+    "sha256": "c9819844d18cf059f52a7da53f786d418348cc662dd7e243f009ec559bac85e2",
+    "bytes": 23885
+  }
+}

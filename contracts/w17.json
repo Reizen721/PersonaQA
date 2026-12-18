@@ -1,0 +1,28 @@
+{
+  "version": "w17/1",
+  "approval": "reviewed",
+  "object_key": "W17",
+  "participants": {"A": "阿禾", "B": "小川", "O": "组织者"},
+  "trigger": {"step": "cancel", "actor": "A", "control": "取消报名"},
+  "window": {"start": 0, "deadline_inclusive": 2},
+  "claim": {"step": "claim", "actor": "B", "control": "确认领取"},
+  "rules": [
+    {"id":"booked","actor":"A","steps":["start_A"],"op":"matches","value":{"报名状态":"已报名"},"depends_on":[]},
+    {"id":"can_cancel","actor":"A","steps":["start_A"],"op":"enabled","value":"取消报名","depends_on":["booked"]},
+    {"id":"initial","actor":"O","steps":["before"],"op":"matches","value":{"已报名":"阿禾","已占名额":"1","临时预留":"无"},"depends_on":[]},
+    {"id":"waiting","actor":"B","steps":["waiting"],"op":"matches","value":{"候补状态":"候补中","关联活动":"W17"},"depends_on":[]},
+    {"id":"cancelled","actor":"A","steps":["cancel"],"op":"matches","value":{"报名状态":"已取消"},"depends_on":["can_cancel","initial","waiting"]},
+    {"id":"holder","actor":"O","steps":["pre0","pre1"],"op":"one_of","field":"临时预留","value":["无","小川"],"depends_on":["cancelled"]},
+    {"id":"vacant","actor":"O","steps":["pre0","pre1"],"op":"matches","value":{"已报名":"无","已占名额":"0"},"depends_on":["cancelled"]},
+    {"id":"before_claim","actor":"B","steps":["poll0","poll1"],"op":"one_of","field":"候补状态","value":["候补中","待确认"],"depends_on":["cancelled"]},
+    {"id":"reserved","actor":"O","steps":["reserved"],"op":"matches","value":{"已报名":"无","已占名额":"0","临时预留":"小川"},"depends_on":["holder","vacant"]},
+    {"id":"offered","actor":"B","steps":["poll2"],"op":"matches","value":{"候补状态":"待确认","关联活动":"W17"},"depends_on":["before_claim"]},
+    {"id":"can_claim","actor":"B","steps":["poll2"],"op":"enabled","value":"确认领取","depends_on":["offered"]},
+    {"id":"claimed","actor":"B","steps":["claim"],"op":"matches","value":{"候补状态":"已报名","关联活动":"W17"},"depends_on":["can_claim"]},
+    {"id":"roster","actor":"O","steps":["after"],"op":"matches","value":{"已报名":"小川","已占名额":"1","临时预留":"无"},"depends_on":["reserved","claimed"]},
+    {"id":"a_read","actor":"A","steps":["a_read"],"op":"matches","value":{"报名状态":"已取消"},"depends_on":["cancelled"]},
+    {"id":"b_read","actor":"B","steps":["b_read"],"op":"matches","value":{"候补状态":"已报名","关联活动":"W17"},"depends_on":["claimed"]},
+    {"id":"no_cancel","actor":"A","steps":["cancel","a_read"],"op":"unavailable","value":"取消报名","depends_on":["cancelled"]},
+    {"id":"no_claim","actor":"B","steps":["claim","b_read"],"op":"unavailable","value":"确认领取","depends_on":["claimed"]}
+  ]
+}

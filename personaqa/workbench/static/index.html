@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="workbench-token" content="__WORKBENCH_TOKEN__">
+  <title>PersonaQA · 测试工作台</title>
+  <link rel="stylesheet" href="/app.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand"><span class="brand-mark" aria-hidden="true">P</span><div>Persona<span>QA</span><small>本地工作台</small></div></div>
+    <nav aria-label="主导航">
+      <button data-page="run" class="nav active" aria-current="page"><span class="nav-icon">▶</span> 执行测试</button>
+      <button data-page="history" class="nav"><span class="nav-icon">▤</span> 运行记录 <span id="nav-count" class="nav-count">0</span></button>
+      <button data-page="comparison" class="nav"><span class="nav-icon">▥</span> 策略对照</button>
+    </nav>
+    <div class="sidebar-bottom"><span class="status-dot"></span> <span id="connection">连接工作台</span><div class="muted">Chromium · 本地证据</div></div>
+  </aside>
+  <main>
+    <header class="topbar"><div><span class="crumb">PersonaQA /</span> <span id="breadcrumb">执行测试</span></div><div class="top-actions"><button class="button secondary compact" id="doctor">环境自检</button><span class="local-label"><span class="status-dot"></span> 本机执行</span></div></header>
+    <section id="run-page" class="page">
+      <div class="page-heading"><div><h1>执行测试</h1><p>选择业务场景和执行策略，完成后查看独立验收证据。</p></div></div>
+      <div class="status-panels" aria-label="运行情况">
+        <article><span>正在运行</span><strong id="stat-running">0</strong><small>包含等待队列</small></article>
+        <article><span>已保存记录</span><strong id="stat-total">0</strong><small>本地任务记录</small></article>
+        <article><span>研究环境</span><strong id="stat-research" class="word-value">检测中</strong><small>ZenAnalysis · 个人博客</small></article>
+      </div>
+      <div class="run-grid">
+        <section class="panel form-panel">
+          <div class="panel-title"><h2>新建测试</h2><span class="chip">真实浏览器</span></div>
+          <form id="run-form">
+            <fieldset class="choice-group"><legend>测试类型</legend>
+              <label class="tile selected"><input type="radio" name="kind" value="suite" checked><span class="tile-icon">▦</span><span><b>固定回归</b><small>28 个预设变体</small></span></label>
+              <label class="tile"><input type="radio" name="kind" value="case"><span class="tile-icon">◎</span><span><b>单个场景</b><small>固定或智能体</small></span></label>
+              <label class="tile"><input type="radio" name="kind" value="research"><span class="tile-icon">▥</span><span><b>策略实验</b><small>两款独立项目</small></span></label>
+            </fieldset>
+            <div id="suite-fields"><label class="field">重复次数<select id="suite-repeat"><option value="1">1 次（28 轮）</option><option value="2">2 次（56 轮）</option><option value="3">3 次（84 轮）</option></select></label><div class="note">W17 · 阿禾取消、小川领取、组织者核对。固定回归无需 API 密钥。</div></div>
+            <div id="case-fields" hidden>
+              <label class="field">案例<select id="case-name"></select></label>
+              <label class="field">执行策略<select id="case-method"><option value="reference">固定参考脚本</option><option value="script">探索规则</option><option value="single">单智能体</option><option value="multi">多智能体</option></select></label>
+              <div id="provider-fields" hidden><label class="field">模型接口<select id="provider"><option value="mock">本地模拟决策</option><option value="openai">OpenAI（产品固定模型）</option></select></label><label class="field" id="budget-field" hidden>费用上限（美元）<input id="budget" type="number" value="1" min="0.01" max="100" step="0.01" disabled></label></div>
+              <p class="note" id="case-note"></p>
+            </div>
+            <div id="research-fields" hidden>
+              <div class="two-fields"><label class="field">项目<select id="project"><option value="all">两个项目</option><option value="ZenAnalysis">ZenAnalysis</option><option value="PersonalSite">个人博客</option></select></label><label class="field">版本<select id="variant"><option value="both">原版及人为故障版</option><option value="original">原版</option><option value="variant">人为故障版</option></select></label></div>
+              <label class="field">重复次数<select id="research-repeat"><option value="1">1 次</option><option value="2">2 次</option><option value="3">3 次</option></select></label>
+              <fieldset class="method-list"><legend>策略</legend><div id="methods"></div></fieldset>
+              <label class="consent" id="consent-row"><input type="checkbox" id="online-consent"> 我确认本轮直接调用 GPT-6.2 Sol 并产生 API 费用。</label>
+              <p class="note" id="research-note"></p>
+            </div>
+            <div role="alert" id="run-error" class="error" hidden></div>
+            <div class="submit-row"><span id="run-estimate" aria-live="polite">预计 28 轮</span><button class="button primary" type="submit" id="submit">开始测试 <span>→</span></button></div>
+          </form>
+        </section>
+        <section class="panel latest-panel"><div class="panel-title"><h2>最近运行</h2><button class="text-button" data-goto="history">全部记录 →</button></div><div id="latest" class="empty"><div class="empty-symbol">▤</div><b>暂无记录</b><p>开始测试后，进度和报告入口将在这里显示。</p></div></section>
+      </div>
+      <section class="panel workflow-panel"><h2>如何判定结果</h2><div class="workflow"><div><span>01</span><b>真实浏览器</b><small>分角色执行</small></div><span class="flow-arrow">→</span><div><span>02</span><b>业务契约</b><small>独立状态检查</small></div><span class="flow-arrow">→</span><div><span>03</span><b>保存证据</b><small>报告 · 截图 · 重放</small></div></div></section>
+    </section>
+    <section class="page" id="history-page" hidden>
+      <div class="page-heading"><div><h1>运行记录</h1><p>查看每次测试的执行状态、证据及复现入口。</p></div><button class="button primary" data-goto="run">新建测试</button></div>
+      <div class="history-grid"><section class="panel"><div class="panel-title"><h2>测试历史</h2><label class="sr-only" for="state-filter">筛选状态</label><select id="state-filter"><option value="all">全部状态</option><option value="running">运行中</option><option value="completed">已完成</option><option value="defect">发现缺陷</option><option value="error">异常</option><option value="cancelled">取消</option></select></div><div id="history-list"></div></section>
+      <section class="panel detail-panel"><div id="detail" class="empty"><div class="empty-symbol">◎</div><b>选择一个测试记录</b><p>查看运行结果和已保存的证据。</p></div></section></div>
+    </section>
+    <section class="page" id="comparison-page" hidden>
+      <div class="page-heading"><div><h1>策略对照</h1><p>同一任务下比较不同策略的实际通过情况，原版和故障版分别展示。</p></div><button class="button primary" id="new-research">运行策略实验</button></div>
+      <section class="panel comparison-panel"><div class="panel-title"><h2>对照结果</h2><span id="comparison-progress" class="chip">无记录</span></div><div class="compare-select"><label class="field">批次<select id="comparison-batch"></select></label><label class="field">项目<select id="comparison-project"><option value="ZenAnalysis">ZenAnalysis</option><option value="PersonalSite">个人博客</option></select></label><label class="field">版本<select id="comparison-variant"><option value="original">原版</option><option value="variant">人为故障版</option></select></label></div><div id="comparison-empty" class="empty"><b>暂无可展示的策略实验</b><p>运行本地项目对照后，结果会出现在这里。</p></div><div class="table-wrap" id="comparison-table" hidden><table><thead><tr><th>策略</th><th>严格通过</th><th>任务检查点</th><th>中位耗时</th><th>执行异常</th></tr></thead><tbody id="comparison-rows"></tbody></table></div><p class="note">严格通过要求完整业务任务。故障版任务失败可能反映预置缺陷，也可能由操作策略未完成引起。请结合原始证据判断。</p></section>
+    </section>
+  </main>
+  <div id="toast" class="toast" role="status" hidden></div>
+</body>
+</html>

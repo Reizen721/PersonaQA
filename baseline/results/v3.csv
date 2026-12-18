@@ -1,0 +1,85 @@
+﻿group,case,expect,description,attempt,verdict,reason,requests
+dev,base,PASS,立即送达,1,PASS,已知约定均满足,16
+dev,base,PASS,立即送达,2,PASS,已知约定均满足,16
+dev,base,PASS,立即送达,3,PASS,已知约定均满足,16
+dev,grace,PASS,第1拍送达,1,PASS,已知约定均满足,16
+dev,grace,PASS,第1拍送达,2,PASS,已知约定均满足,16
+dev,grace,PASS,第1拍送达,3,PASS,已知约定均满足,16
+dev,deadline,PASS,第2拍边界送达,1,PASS,已知约定均满足,16
+dev,deadline,PASS,第2拍边界送达,2,PASS,已知约定均满足,16
+dev,deadline,PASS,第2拍边界送达,3,PASS,已知约定均满足,16
+dev,shuffle,PASS,调整菜单顺序,1,PASS,已知约定均满足,16
+dev,shuffle,PASS,调整菜单顺序,2,PASS,已知约定均满足,16
+dev,shuffle,PASS,调整菜单顺序,3,PASS,已知约定均满足,16
+dev,vague,PASS,仅将候补入口改成服务记录,1,PASS,已知约定均满足,16
+dev,vague,PASS,仅将候补入口改成服务记录,2,PASS,已知约定均满足,16
+dev,vague,PASS,仅将候补入口改成服务记录,3,PASS,已知约定均满足,16
+dev,vague_shuffle,PASS,同一文案干预且调整菜单顺序,1,PASS,已知约定均满足,16
+dev,vague_shuffle,PASS,同一文案干预且调整菜单顺序,2,PASS,已知约定均满足,16
+dev,vague_shuffle,PASS,同一文案干预且调整菜单顺序,3,PASS,已知约定均满足,16
+dev,rejected,FAIL,取消未生效,1,FAIL,发起端没有显示取消成功,15
+dev,rejected,FAIL,取消未生效,2,FAIL,发起端没有显示取消成功,15
+dev,rejected,FAIL,取消未生效,3,FAIL,发起端没有显示取消成功,15
+dev,not_reserved,FAIL,未产生临时预留,1,FAIL,领取前应为空位并仅为小川预留,15
+dev,not_reserved,FAIL,未产生临时预留,2,FAIL,领取前应为空位并仅为小川预留,15
+dev,not_reserved,FAIL,未产生临时预留,3,FAIL,领取前应为空位并仅为小川预留,15
+dev,lost_offer,FAIL,有预留却无领取状态,1,FAIL,截止时未显示正确活动的待确认状态,15
+dev,lost_offer,FAIL,有预留却无领取状态,2,FAIL,截止时未显示正确活动的待确认状态,15
+dev,lost_offer,FAIL,有预留却无领取状态,3,FAIL,截止时未显示正确活动的待确认状态,15
+dev,misbound,FAIL,错误绑定到W71,1,FAIL,截止时未显示正确活动的待确认状态,15
+dev,misbound,FAIL,错误绑定到W71,2,FAIL,截止时未显示正确活动的待确认状态,15
+dev,misbound,FAIL,错误绑定到W71,3,FAIL,截止时未显示正确活动的待确认状态,15
+dev,claim_noop,FAIL,领取后未转为已报名,1,FAIL,领取回执或最终名单不成立,16
+dev,claim_noop,FAIL,领取后未转为已报名,2,FAIL,领取回执或最终名单不成立,16
+dev,claim_noop,FAIL,领取后未转为已报名,3,FAIL,领取回执或最终名单不成立,16
+dev,stale_roster,FAIL,候补确认后组织者仍显示预留,1,FAIL,领取回执或最终名单不成立,16
+dev,stale_roster,FAIL,候补确认后组织者仍显示预留,2,FAIL,领取回执或最终名单不成立,16
+dev,stale_roster,FAIL,候补确认后组织者仍显示预留,3,FAIL,领取回执或最终名单不成立,16
+dev,extra_seat,FAIL,领取后超额,1,FAIL,领取回执或最终名单不成立,16
+dev,extra_seat,FAIL,领取后超额,2,FAIL,领取回执或最终名单不成立,16
+dev,extra_seat,FAIL,领取后超额,3,FAIL,领取回执或最终名单不成立,16
+dev,premature,FAIL,领取前组织者已经把候补者列为正式成员,1,FAIL,第0拍尚未领取却已进入名单,16
+dev,premature,FAIL,领取前组织者已经把候补者列为正式成员,2,FAIL,第0拍尚未领取却已进入名单,16
+dev,premature,FAIL,领取前组织者已经把候补者列为正式成员,3,FAIL,第0拍尚未领取却已进入名单,16
+dev,missing_cta,FAIL,待确认却无约定操作按钮,1,FAIL,待确认页没有约定的领取按钮,15
+dev,missing_cta,FAIL,待确认却无约定操作按钮,2,FAIL,待确认页没有约定的领取按钮,15
+dev,missing_cta,FAIL,待确认却无约定操作按钮,3,FAIL,待确认页没有约定的领取按钮,15
+dev,missing_evidence,UNKNOWN,组织者视图503导致跨端证据不完整,1,UNKNOWN,缺少组织者时序证据,16
+dev,missing_evidence,UNKNOWN,组织者视图503导致跨端证据不完整,2,UNKNOWN,缺少组织者时序证据,16
+dev,missing_evidence,UNKNOWN,组织者视图503导致跨端证据不完整,3,UNKNOWN,缺少组织者时序证据,16
+challenge,cancel_reverts,FAIL,小川领取后，阿禾的报名详情又显示已报名。,1,FAIL,领取后复查与回执不符 · a_read,16
+challenge,cancel_reverts,FAIL,小川领取后，阿禾的报名详情又显示已报名。,2,FAIL,领取后复查与回执不符 · a_read,16
+challenge,cancel_reverts,FAIL,小川领取后，阿禾的报名详情又显示已报名。,3,FAIL,领取后复查与回执不符 · a_read,16
+challenge,claim_evaporates,FAIL,领取回执显示成功，刷新服务记录却退回候补中。,1,FAIL,领取后复查与回执不符 · b_read,16
+challenge,claim_evaporates,FAIL,领取回执显示成功，刷新服务记录却退回候补中。,2,FAIL,领取后复查与回执不符 · b_read,16
+challenge,claim_evaporates,FAIL,领取回执显示成功，刷新服务记录却退回候补中。,3,FAIL,领取后复查与回执不符 · b_read,16
+challenge,early_flash,FAIL,小川第 1 拍短暂显示已报名，第 2 拍恢复待确认。,1,FAIL,第1拍接收人尚未领取却已显示报名,16
+challenge,early_flash,FAIL,小川第 1 拍短暂显示已报名，第 2 拍恢复待确认。,2,FAIL,第1拍接收人尚未领取却已显示报名,16
+challenge,early_flash,FAIL,小川第 1 拍短暂显示已报名，第 2 拍恢复待确认。,3,FAIL,第1拍接收人尚未领取却已显示报名,16
+challenge,leftover_hold,FAIL,领取后名单和人数正确，但仍为小川保留名额。,1,FAIL,领取回执或最终名单不成立,16
+challenge,leftover_hold,FAIL,领取后名单和人数正确，但仍为小川保留名额。,2,FAIL,领取回执或最终名单不成立,16
+challenge,leftover_hold,FAIL,领取后名单和人数正确，但仍为小川保留名额。,3,FAIL,领取回执或最终名单不成立,16
+challenge,menu_copy,PASS,个人中心调整消息和设置入口的文字，领取流程不变。,1,PASS,已知约定均满足,16
+challenge,menu_copy,PASS,个人中心调整消息和设置入口的文字，领取流程不变。,2,PASS,已知约定均满足,16
+challenge,menu_copy,PASS,个人中心调整消息和设置入口的文字，领取流程不变。,3,PASS,已知约定均满足,16
+challenge,archive_note,PASS,组织者页脚提到已归档的往期活动，不影响当前名单。,1,PASS,已知约定均满足,16
+challenge,archive_note,PASS,组织者页脚提到已归档的往期活动，不影响当前名单。,2,PASS,已知约定均满足,16
+challenge,archive_note,PASS,组织者页脚提到已归档的往期活动，不影响当前名单。,3,PASS,已知约定均满足,16
+extended,reopen_cancel,FAIL,阿禾已取消，详情页仍能再次点击取消报名。,1,FAIL,cancel 已完成动作仍可用,16
+extended,reopen_cancel,FAIL,阿禾已取消，详情页仍能再次点击取消报名。,2,FAIL,cancel 已完成动作仍可用,16
+extended,reopen_cancel,FAIL,阿禾已取消，详情页仍能再次点击取消报名。,3,FAIL,cancel 已完成动作仍可用,16
+extended,repeat_take,FAIL,小川已领取，申请进度页仍能再次点击确认领取。,1,FAIL,claim 已完成动作仍可用,16
+extended,repeat_take,FAIL,小川已领取，申请进度页仍能再次点击确认领取。,2,FAIL,claim 已完成动作仍可用,16
+extended,repeat_take,FAIL,小川已领取，申请进度页仍能再次点击确认领取。,3,FAIL,claim 已完成动作仍可用,16
+extended,brief_other_hold,FAIL,第 1 拍名单误为小林预留，第 2 拍才转给小川。,1,FAIL,pre1 预留给其他人,16
+extended,brief_other_hold,FAIL,第 1 拍名单误为小林预留，第 2 拍才转给小川。,2,FAIL,pre1 预留给其他人,16
+extended,brief_other_hold,FAIL,第 1 拍名单误为小林预留，第 2 拍才转给小川。,3,FAIL,pre1 预留给其他人,16
+extended,claim_transfer,FAIL,领取前对应 W17，领取后小川的报名记录却关联 W27。,1,FAIL,领取回执或最终名单不成立,16
+extended,claim_transfer,FAIL,领取前对应 W17，领取后小川的报名记录却关联 W27。,2,FAIL,领取回执或最终名单不成立,16
+extended,claim_transfer,FAIL,领取前对应 W17，领取后小川的报名记录却关联 W27。,3,FAIL,领取回执或最终名单不成立,16
+extended,locked_receipts,PASS,已完成的取消和领取按钮留在页面上，两者均已禁用。,1,PASS,已知约定均满足,16
+extended,locked_receipts,PASS,已完成的取消和领取按钮留在页面上，两者均已禁用。,2,PASS,已知约定均满足,16
+extended,locked_receipts,PASS,已完成的取消和领取按钮留在页面上，两者均已禁用。,3,PASS,已知约定均满足,16
+extended,batch_release,PASS,前两拍名额空置且无人预留，第 2 拍同步出现预留和领取入口。,1,PASS,已知约定均满足,16
+extended,batch_release,PASS,前两拍名额空置且无人预留，第 2 拍同步出现预留和领取入口。,2,PASS,已知约定均满足,16
+extended,batch_release,PASS,前两拍名额空置且无人预留，第 2 拍同步出现预留和领取入口。,3,PASS,已知约定均满足,16

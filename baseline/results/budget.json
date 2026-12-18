@@ -1,0 +1,88 @@
+{
+  "fit_first_22_all_ties": [
+    {
+      "subset": [
+        "pre0",
+        "poll1",
+        "a_read",
+        "b_read"
+      ],
+      "extra_hits": 3
+    },
+    {
+      "subset": [
+        "pre1",
+        "poll1",
+        "a_read",
+        "b_read"
+      ],
+      "extra_hits": 4
+    },
+    {
+      "subset": [
+        "poll1",
+        "reserved",
+        "a_read",
+        "b_read"
+      ],
+      "extra_hits": 3
+    }
+  ],
+  "post_hoc": true,
+  "extra_candidates": [
+    "pre0",
+    "poll0",
+    "pre1",
+    "poll1",
+    "reserved",
+    "a_read",
+    "b_read"
+  ],
+  "subsets": 128,
+  "core_only": {
+    "hits": 12,
+    "missed": [
+      "premature",
+      "cancel_reverts",
+      "claim_evaporates",
+      "early_flash",
+      "brief_other_hold"
+    ],
+    "false_alerts": [],
+    "missing": 1
+  },
+  "fit_first_22": [
+    "pre0",
+    "poll1",
+    "a_read",
+    "b_read"
+  ],
+  "new6_on_chosen": {
+    "hits": 3,
+    "missed": [
+      "brief_other_hold"
+    ],
+    "false_alerts": [],
+    "missing": 0
+  },
+  "all_on_chosen": {
+    "hits": 16,
+    "missed": [
+      "brief_other_hold"
+    ],
+    "false_alerts": [],
+    "missing": 1
+  },
+  "fit_all_28": [
+    "pre1",
+    "poll1",
+    "a_read",
+    "b_read"
+  ],
+  "full": {
+    "hits": 17,
+    "missed": [],
+    "false_alerts": [],
+    "missing": 1
+  }
+}

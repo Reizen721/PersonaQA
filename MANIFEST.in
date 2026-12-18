@@ -1,0 +1,3 @@
+include tools/preflight.py tools/verify_runs.py contracts/w17.json
+graft baseline
+global-exclude *.py[cod]

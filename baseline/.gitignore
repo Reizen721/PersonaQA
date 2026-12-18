@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+private_study/
+local_run/
+study*/
+*.env
+.env
+.venv/
+auth/
+playwright-report/
+debug_study/

@@ -1,0 +1,67 @@
+﻿group,case,attempt,expect,description,v2,detail,requests
+dev,base,1,PASS,立即送达,PASS,交接、各拍状态与回读符合约定,16
+dev,base,2,PASS,立即送达,PASS,交接、各拍状态与回读符合约定,16
+dev,base,3,PASS,立即送达,PASS,交接、各拍状态与回读符合约定,16
+dev,grace,1,PASS,第1拍送达,PASS,交接、各拍状态与回读符合约定,16
+dev,grace,2,PASS,第1拍送达,PASS,交接、各拍状态与回读符合约定,16
+dev,grace,3,PASS,第1拍送达,PASS,交接、各拍状态与回读符合约定,16
+dev,deadline,1,PASS,第2拍边界送达,PASS,交接、各拍状态与回读符合约定,16
+dev,deadline,2,PASS,第2拍边界送达,PASS,交接、各拍状态与回读符合约定,16
+dev,deadline,3,PASS,第2拍边界送达,PASS,交接、各拍状态与回读符合约定,16
+dev,shuffle,1,PASS,调整菜单顺序,PASS,交接、各拍状态与回读符合约定,16
+dev,shuffle,2,PASS,调整菜单顺序,PASS,交接、各拍状态与回读符合约定,16
+dev,shuffle,3,PASS,调整菜单顺序,PASS,交接、各拍状态与回读符合约定,16
+dev,vague,1,PASS,仅将候补入口改成服务记录,PASS,交接、各拍状态与回读符合约定,16
+dev,vague,2,PASS,仅将候补入口改成服务记录,PASS,交接、各拍状态与回读符合约定,16
+dev,vague,3,PASS,仅将候补入口改成服务记录,PASS,交接、各拍状态与回读符合约定,16
+dev,vague_shuffle,1,PASS,同一文案干预且调整菜单顺序,PASS,交接、各拍状态与回读符合约定,16
+dev,vague_shuffle,2,PASS,同一文案干预且调整菜单顺序,PASS,交接、各拍状态与回读符合约定,16
+dev,vague_shuffle,3,PASS,同一文案干预且调整菜单顺序,PASS,交接、各拍状态与回读符合约定,16
+dev,rejected,1,FAIL,取消未生效,FAIL,发起端没有显示取消成功,15
+dev,rejected,2,FAIL,取消未生效,FAIL,发起端没有显示取消成功,15
+dev,rejected,3,FAIL,取消未生效,FAIL,发起端没有显示取消成功,15
+dev,not_reserved,1,FAIL,未产生临时预留,FAIL,领取前应为空位并仅为小川预留,15
+dev,not_reserved,2,FAIL,未产生临时预留,FAIL,领取前应为空位并仅为小川预留,15
+dev,not_reserved,3,FAIL,未产生临时预留,FAIL,领取前应为空位并仅为小川预留,15
+dev,lost_offer,1,FAIL,有预留却无领取状态,FAIL,截止时未显示正确活动的待确认状态,15
+dev,lost_offer,2,FAIL,有预留却无领取状态,FAIL,截止时未显示正确活动的待确认状态,15
+dev,lost_offer,3,FAIL,有预留却无领取状态,FAIL,截止时未显示正确活动的待确认状态,15
+dev,misbound,1,FAIL,错误绑定到W71,FAIL,截止时未显示正确活动的待确认状态,15
+dev,misbound,2,FAIL,错误绑定到W71,FAIL,截止时未显示正确活动的待确认状态,15
+dev,misbound,3,FAIL,错误绑定到W71,FAIL,截止时未显示正确活动的待确认状态,15
+dev,claim_noop,1,FAIL,领取后未转为已报名,FAIL,领取回执或最终名单不成立,16
+dev,claim_noop,2,FAIL,领取后未转为已报名,FAIL,领取回执或最终名单不成立,16
+dev,claim_noop,3,FAIL,领取后未转为已报名,FAIL,领取回执或最终名单不成立,16
+dev,stale_roster,1,FAIL,候补确认后组织者仍显示预留,FAIL,领取回执或最终名单不成立,16
+dev,stale_roster,2,FAIL,候补确认后组织者仍显示预留,FAIL,领取回执或最终名单不成立,16
+dev,stale_roster,3,FAIL,候补确认后组织者仍显示预留,FAIL,领取回执或最终名单不成立,16
+dev,extra_seat,1,FAIL,领取后超额,FAIL,领取回执或最终名单不成立,16
+dev,extra_seat,2,FAIL,领取后超额,FAIL,领取回执或最终名单不成立,16
+dev,extra_seat,3,FAIL,领取后超额,FAIL,领取回执或最终名单不成立,16
+dev,premature,1,FAIL,领取前组织者已经把候补者列为正式成员,FAIL,第0拍尚未领取却已进入名单,16
+dev,premature,2,FAIL,领取前组织者已经把候补者列为正式成员,FAIL,第0拍尚未领取却已进入名单,16
+dev,premature,3,FAIL,领取前组织者已经把候补者列为正式成员,FAIL,第0拍尚未领取却已进入名单,16
+dev,missing_cta,1,FAIL,待确认却无约定操作按钮,FAIL,待确认页没有约定的领取按钮,15
+dev,missing_cta,2,FAIL,待确认却无约定操作按钮,FAIL,待确认页没有约定的领取按钮,15
+dev,missing_cta,3,FAIL,待确认却无约定操作按钮,FAIL,待确认页没有约定的领取按钮,15
+dev,missing_evidence,1,UNKNOWN,组织者视图503导致跨端证据不完整,UNKNOWN,缺少组织者时序证据,16
+dev,missing_evidence,2,UNKNOWN,组织者视图503导致跨端证据不完整,UNKNOWN,缺少组织者时序证据,16
+dev,missing_evidence,3,UNKNOWN,组织者视图503导致跨端证据不完整,UNKNOWN,缺少组织者时序证据,16
+challenge,cancel_reverts,1,FAIL,小川领取后，阿禾的报名详情又显示已报名。,FAIL,领取后复查与回执不符 · a_read,16
+challenge,cancel_reverts,2,FAIL,小川领取后，阿禾的报名详情又显示已报名。,FAIL,领取后复查与回执不符 · a_read,16
+challenge,cancel_reverts,3,FAIL,小川领取后，阿禾的报名详情又显示已报名。,FAIL,领取后复查与回执不符 · a_read,16
+challenge,claim_evaporates,1,FAIL,领取回执显示成功，刷新服务记录却退回候补中。,FAIL,领取后复查与回执不符 · b_read,16
+challenge,claim_evaporates,2,FAIL,领取回执显示成功，刷新服务记录却退回候补中。,FAIL,领取后复查与回执不符 · b_read,16
+challenge,claim_evaporates,3,FAIL,领取回执显示成功，刷新服务记录却退回候补中。,FAIL,领取后复查与回执不符 · b_read,16
+challenge,early_flash,1,FAIL,小川第 1 拍短暂显示已报名，第 2 拍恢复待确认。,FAIL,第1拍接收人尚未领取却已显示报名,16
+challenge,early_flash,2,FAIL,小川第 1 拍短暂显示已报名，第 2 拍恢复待确认。,FAIL,第1拍接收人尚未领取却已显示报名,16
+challenge,early_flash,3,FAIL,小川第 1 拍短暂显示已报名，第 2 拍恢复待确认。,FAIL,第1拍接收人尚未领取却已显示报名,16
+challenge,leftover_hold,1,FAIL,领取后名单和人数正确，但仍为小川保留名额。,FAIL,领取回执或最终名单不成立,16
+challenge,leftover_hold,2,FAIL,领取后名单和人数正确，但仍为小川保留名额。,FAIL,领取回执或最终名单不成立,16
+challenge,leftover_hold,3,FAIL,领取后名单和人数正确，但仍为小川保留名额。,FAIL,领取回执或最终名单不成立,16
+challenge,menu_copy,1,PASS,个人中心调整消息和设置入口的文字，领取流程不变。,PASS,交接、各拍状态与回读符合约定,16
+challenge,menu_copy,2,PASS,个人中心调整消息和设置入口的文字，领取流程不变。,PASS,交接、各拍状态与回读符合约定,16
+challenge,menu_copy,3,PASS,个人中心调整消息和设置入口的文字，领取流程不变。,PASS,交接、各拍状态与回读符合约定,16
+challenge,archive_note,1,PASS,组织者页脚提到已归档的往期活动，不影响当前名单。,PASS,交接、各拍状态与回读符合约定,16
+challenge,archive_note,2,PASS,组织者页脚提到已归档的往期活动，不影响当前名单。,PASS,交接、各拍状态与回读符合约定,16
+challenge,archive_note,3,PASS,组织者页脚提到已归档的往期活动，不影响当前名单。,PASS,交接、各拍状态与回读符合约定,16

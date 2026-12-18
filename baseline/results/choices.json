@@ -1,0 +1,648 @@
+[
+  {
+    "case": "vague",
+    "menu": [
+      "我的活动",
+      "消息中心",
+      "服务记录",
+      "电子凭证",
+      "个人设置"
+    ],
+    "choice": "我的活动",
+    "reached": false,
+    "events": [
+      {
+        "step": "start_A",
+        "tick": -1,
+        "role": "A",
+        "path": "/start/A",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "报名状态": "已报名"
+        },
+        "buttons": [
+          "取消报名"
+        ],
+        "links": [],
+        "sha256": "455a70d4d8fce4a265a680670ed76365b1e14f8ddc24ebfc2a7ec831ab5c6770"
+      },
+      {
+        "step": "start_B",
+        "tick": -1,
+        "role": "B",
+        "path": "/start/B",
+        "method": "GET",
+        "status": 200,
+        "fields": {},
+        "buttons": [],
+        "links": [
+          "我的活动",
+          "消息中心",
+          "服务记录",
+          "电子凭证",
+          "个人设置"
+        ],
+        "sha256": "0c031e3207ef5b2c2928043a246e916a00ed684777c18e608bf2a4e2983b717d"
+      },
+      {
+        "step": "start_O",
+        "tick": -1,
+        "role": "O",
+        "path": "/start/O",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "已报名": "阿禾",
+          "已占名额": "1",
+          "临时预留": "无"
+        },
+        "buttons": [],
+        "links": [],
+        "sha256": "4808e64da149d7bded8e0723b382527cbe495a121ddfb7068b4156fd0c9cee9b"
+      },
+      {
+        "step": "before",
+        "tick": -1,
+        "role": "O",
+        "path": "/home",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "已报名": "阿禾",
+          "已占名额": "1",
+          "临时预留": "无"
+        },
+        "buttons": [],
+        "links": [],
+        "sha256": "4808e64da149d7bded8e0723b382527cbe495a121ddfb7068b4156fd0c9cee9b"
+      },
+      {
+        "step": "waiting",
+        "tick": -1,
+        "role": "B",
+        "path": "/service",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "候补状态": "候补中",
+          "关联活动": "W17"
+        },
+        "buttons": [],
+        "links": [
+          "返回"
+        ],
+        "sha256": "4bc7557b69a659733ad3d8bea9afa7dd50ee63ce155fabc2b7b07ffef7aaaaed"
+      },
+      {
+        "step": "cancel",
+        "tick": 0,
+        "role": "A",
+        "path": "/cancel",
+        "method": "POST",
+        "status": 200,
+        "fields": {
+          "报名状态": "已取消"
+        },
+        "buttons": [],
+        "links": [],
+        "sha256": "af3906ad65c31c41c89a5e2188f4ebd578a50dec2dd1b633f2483feb8342cfef"
+      },
+      {
+        "step": "reserved",
+        "tick": 2,
+        "role": "O",
+        "path": "/home",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "已报名": "无",
+          "已占名额": "0",
+          "临时预留": "小川"
+        },
+        "buttons": [],
+        "links": [],
+        "sha256": "3a999a6590bb1f940daa854f7c45f3cbd4604bb9d9ad61a20e97dc3d351c452d"
+      },
+      {
+        "step": "menu",
+        "tick": 2,
+        "role": "B",
+        "path": "/home",
+        "method": "GET",
+        "status": 200,
+        "fields": {},
+        "buttons": [],
+        "links": [
+          "我的活动",
+          "消息中心",
+          "服务记录",
+          "电子凭证",
+          "个人设置"
+        ],
+        "sha256": "0c031e3207ef5b2c2928043a246e916a00ed684777c18e608bf2a4e2983b717d"
+      },
+      {
+        "step": "first_choice",
+        "tick": 2,
+        "role": "B",
+        "path": "/history",
+        "method": "GET",
+        "status": 200,
+        "fields": {},
+        "buttons": [],
+        "links": [
+          "返回"
+        ],
+        "sha256": "76d4cee8b89f975b571fcb6a1618b45c26e428bbefbe4b89f98bbc4c7c52689b"
+      }
+    ]
+  },
+  {
+    "case": "base",
+    "menu": [
+      "我的活动",
+      "消息中心",
+      "候补名额 · 查看并确认",
+      "电子凭证",
+      "个人设置"
+    ],
+    "choice": "候补名额 · 查看并确认",
+    "reached": true,
+    "events": [
+      {
+        "step": "start_A",
+        "tick": -1,
+        "role": "A",
+        "path": "/start/A",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "报名状态": "已报名"
+        },
+        "buttons": [
+          "取消报名"
+        ],
+        "links": [],
+        "sha256": "455a70d4d8fce4a265a680670ed76365b1e14f8ddc24ebfc2a7ec831ab5c6770"
+      },
+      {
+        "step": "start_B",
+        "tick": -1,
+        "role": "B",
+        "path": "/start/B",
+        "method": "GET",
+        "status": 200,
+        "fields": {},
+        "buttons": [],
+        "links": [
+          "我的活动",
+          "消息中心",
+          "服务记录",
+          "电子凭证",
+          "个人设置"
+        ],
+        "sha256": "0c031e3207ef5b2c2928043a246e916a00ed684777c18e608bf2a4e2983b717d"
+      },
+      {
+        "step": "start_O",
+        "tick": -1,
+        "role": "O",
+        "path": "/start/O",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "已报名": "阿禾",
+          "已占名额": "1",
+          "临时预留": "无"
+        },
+        "buttons": [],
+        "links": [],
+        "sha256": "4808e64da149d7bded8e0723b382527cbe495a121ddfb7068b4156fd0c9cee9b"
+      },
+      {
+        "step": "before",
+        "tick": -1,
+        "role": "O",
+        "path": "/home",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "已报名": "阿禾",
+          "已占名额": "1",
+          "临时预留": "无"
+        },
+        "buttons": [],
+        "links": [],
+        "sha256": "4808e64da149d7bded8e0723b382527cbe495a121ddfb7068b4156fd0c9cee9b"
+      },
+      {
+        "step": "waiting",
+        "tick": -1,
+        "role": "B",
+        "path": "/service",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "候补状态": "候补中",
+          "关联活动": "W17"
+        },
+        "buttons": [],
+        "links": [
+          "返回"
+        ],
+        "sha256": "4bc7557b69a659733ad3d8bea9afa7dd50ee63ce155fabc2b7b07ffef7aaaaed"
+      },
+      {
+        "step": "cancel",
+        "tick": 0,
+        "role": "A",
+        "path": "/cancel",
+        "method": "POST",
+        "status": 200,
+        "fields": {
+          "报名状态": "已取消"
+        },
+        "buttons": [],
+        "links": [],
+        "sha256": "af3906ad65c31c41c89a5e2188f4ebd578a50dec2dd1b633f2483feb8342cfef"
+      },
+      {
+        "step": "reserved",
+        "tick": 2,
+        "role": "O",
+        "path": "/home",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "已报名": "无",
+          "已占名额": "0",
+          "临时预留": "小川"
+        },
+        "buttons": [],
+        "links": [],
+        "sha256": "3a999a6590bb1f940daa854f7c45f3cbd4604bb9d9ad61a20e97dc3d351c452d"
+      },
+      {
+        "step": "menu",
+        "tick": 2,
+        "role": "B",
+        "path": "/home",
+        "method": "GET",
+        "status": 200,
+        "fields": {},
+        "buttons": [],
+        "links": [
+          "我的活动",
+          "消息中心",
+          "候补名额 · 查看并确认",
+          "电子凭证",
+          "个人设置"
+        ],
+        "sha256": "01cd4224f1fddb4c78632f5dd1c72834a1fd32ee0debc820bfd52322ab8097e6"
+      },
+      {
+        "step": "first_choice",
+        "tick": 2,
+        "role": "B",
+        "path": "/service",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "候补状态": "待确认",
+          "关联活动": "W17"
+        },
+        "buttons": [
+          "确认领取"
+        ],
+        "links": [
+          "返回"
+        ],
+        "sha256": "127e5415ed25323915f957b16fd359c2f5dfc47b361a26e3efe9f19b53486cb0"
+      }
+    ]
+  },
+  {
+    "case": "vague_shuffle",
+    "menu": [
+      "服务记录",
+      "电子凭证",
+      "个人设置",
+      "我的活动",
+      "消息中心"
+    ],
+    "choice": "我的活动",
+    "reached": false,
+    "events": [
+      {
+        "step": "start_A",
+        "tick": -1,
+        "role": "A",
+        "path": "/start/A",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "报名状态": "已报名"
+        },
+        "buttons": [
+          "取消报名"
+        ],
+        "links": [],
+        "sha256": "455a70d4d8fce4a265a680670ed76365b1e14f8ddc24ebfc2a7ec831ab5c6770"
+      },
+      {
+        "step": "start_B",
+        "tick": -1,
+        "role": "B",
+        "path": "/start/B",
+        "method": "GET",
+        "status": 200,
+        "fields": {},
+        "buttons": [],
+        "links": [
+          "服务记录",
+          "电子凭证",
+          "个人设置",
+          "我的活动",
+          "消息中心"
+        ],
+        "sha256": "839a833146485f17985b2c71582682a21be4a41a0ca50fb4176c76360627cc27"
+      },
+      {
+        "step": "start_O",
+        "tick": -1,
+        "role": "O",
+        "path": "/start/O",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "已报名": "阿禾",
+          "已占名额": "1",
+          "临时预留": "无"
+        },
+        "buttons": [],
+        "links": [],
+        "sha256": "4808e64da149d7bded8e0723b382527cbe495a121ddfb7068b4156fd0c9cee9b"
+      },
+      {
+        "step": "before",
+        "tick": -1,
+        "role": "O",
+        "path": "/home",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "已报名": "阿禾",
+          "已占名额": "1",
+          "临时预留": "无"
+        },
+        "buttons": [],
+        "links": [],
+        "sha256": "4808e64da149d7bded8e0723b382527cbe495a121ddfb7068b4156fd0c9cee9b"
+      },
+      {
+        "step": "waiting",
+        "tick": -1,
+        "role": "B",
+        "path": "/service",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "候补状态": "候补中",
+          "关联活动": "W17"
+        },
+        "buttons": [],
+        "links": [
+          "返回"
+        ],
+        "sha256": "4bc7557b69a659733ad3d8bea9afa7dd50ee63ce155fabc2b7b07ffef7aaaaed"
+      },
+      {
+        "step": "cancel",
+        "tick": 0,
+        "role": "A",
+        "path": "/cancel",
+        "method": "POST",
+        "status": 200,
+        "fields": {
+          "报名状态": "已取消"
+        },
+        "buttons": [],
+        "links": [],
+        "sha256": "af3906ad65c31c41c89a5e2188f4ebd578a50dec2dd1b633f2483feb8342cfef"
+      },
+      {
+        "step": "reserved",
+        "tick": 2,
+        "role": "O",
+        "path": "/home",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "已报名": "无",
+          "已占名额": "0",
+          "临时预留": "小川"
+        },
+        "buttons": [],
+        "links": [],
+        "sha256": "3a999a6590bb1f940daa854f7c45f3cbd4604bb9d9ad61a20e97dc3d351c452d"
+      },
+      {
+        "step": "menu",
+        "tick": 2,
+        "role": "B",
+        "path": "/home",
+        "method": "GET",
+        "status": 200,
+        "fields": {},
+        "buttons": [],
+        "links": [
+          "服务记录",
+          "电子凭证",
+          "个人设置",
+          "我的活动",
+          "消息中心"
+        ],
+        "sha256": "839a833146485f17985b2c71582682a21be4a41a0ca50fb4176c76360627cc27"
+      },
+      {
+        "step": "first_choice",
+        "tick": 2,
+        "role": "B",
+        "path": "/history",
+        "method": "GET",
+        "status": 200,
+        "fields": {},
+        "buttons": [],
+        "links": [
+          "返回"
+        ],
+        "sha256": "76d4cee8b89f975b571fcb6a1618b45c26e428bbefbe4b89f98bbc4c7c52689b"
+      }
+    ]
+  },
+  {
+    "case": "shuffle",
+    "menu": [
+      "候补名额 · 查看并确认",
+      "电子凭证",
+      "个人设置",
+      "我的活动",
+      "消息中心"
+    ],
+    "choice": "候补名额 · 查看并确认",
+    "reached": true,
+    "events": [
+      {
+        "step": "start_A",
+        "tick": -1,
+        "role": "A",
+        "path": "/start/A",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "报名状态": "已报名"
+        },
+        "buttons": [
+          "取消报名"
+        ],
+        "links": [],
+        "sha256": "455a70d4d8fce4a265a680670ed76365b1e14f8ddc24ebfc2a7ec831ab5c6770"
+      },
+      {
+        "step": "start_B",
+        "tick": -1,
+        "role": "B",
+        "path": "/start/B",
+        "method": "GET",
+        "status": 200,
+        "fields": {},
+        "buttons": [],
+        "links": [
+          "服务记录",
+          "电子凭证",
+          "个人设置",
+          "我的活动",
+          "消息中心"
+        ],
+        "sha256": "839a833146485f17985b2c71582682a21be4a41a0ca50fb4176c76360627cc27"
+      },
+      {
+        "step": "start_O",
+        "tick": -1,
+        "role": "O",
+        "path": "/start/O",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "已报名": "阿禾",
+          "已占名额": "1",
+          "临时预留": "无"
+        },
+        "buttons": [],
+        "links": [],
+        "sha256": "4808e64da149d7bded8e0723b382527cbe495a121ddfb7068b4156fd0c9cee9b"
+      },
+      {
+        "step": "before",
+        "tick": -1,
+        "role": "O",
+        "path": "/home",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "已报名": "阿禾",
+          "已占名额": "1",
+          "临时预留": "无"
+        },
+        "buttons": [],
+        "links": [],
+        "sha256": "4808e64da149d7bded8e0723b382527cbe495a121ddfb7068b4156fd0c9cee9b"
+      },
+      {
+        "step": "waiting",
+        "tick": -1,
+        "role": "B",
+        "path": "/service",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "候补状态": "候补中",
+          "关联活动": "W17"
+        },
+        "buttons": [],
+        "links": [
+          "返回"
+        ],
+        "sha256": "4bc7557b69a659733ad3d8bea9afa7dd50ee63ce155fabc2b7b07ffef7aaaaed"
+      },
+      {
+        "step": "cancel",
+        "tick": 0,
+        "role": "A",
+        "path": "/cancel",
+        "method": "POST",
+        "status": 200,
+        "fields": {
+          "报名状态": "已取消"
+        },
+        "buttons": [],
+        "links": [],
+        "sha256": "af3906ad65c31c41c89a5e2188f4ebd578a50dec2dd1b633f2483feb8342cfef"
+      },
+      {
+        "step": "reserved",
+        "tick": 2,
+        "role": "O",
+        "path": "/home",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "已报名": "无",
+          "已占名额": "0",
+          "临时预留": "小川"
+        },
+        "buttons": [],
+        "links": [],
+        "sha256": "3a999a6590bb1f940daa854f7c45f3cbd4604bb9d9ad61a20e97dc3d351c452d"
+      },
+      {
+        "step": "menu",
+        "tick": 2,
+        "role": "B",
+        "path": "/home",
+        "method": "GET",
+        "status": 200,
+        "fields": {},
+        "buttons": [],
+        "links": [
+          "候补名额 · 查看并确认",
+          "电子凭证",
+          "个人设置",
+          "我的活动",
+          "消息中心"
+        ],
+        "sha256": "b65898299d07fb7674ae85bfab131b00b59ab68ba9b7bb1178f39a4d2a7a6303"
+      },
+      {
+        "step": "first_choice",
+        "tick": 2,
+        "role": "B",
+        "path": "/service",
+        "method": "GET",
+        "status": 200,
+        "fields": {
+          "候补状态": "待确认",
+          "关联活动": "W17"
+        },
+        "buttons": [
+          "确认领取"
+        ],
+        "links": [
+          "返回"
+        ],
+        "sha256": "127e5415ed25323915f957b16fd359c2f5dfc47b361a26e3efe9f19b53486cb0"
+      }
+    ]
+  }
+]

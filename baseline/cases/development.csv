@@ -1,0 +1,17 @@
+case,expect,description
+base,PASS,立即送达
+grace,PASS,第1拍送达
+deadline,PASS,第2拍边界送达
+shuffle,PASS,调整菜单顺序
+vague,PASS,仅将候补入口改成服务记录
+vague_shuffle,PASS,同一文案干预且调整菜单顺序
+rejected,FAIL,取消未生效
+not_reserved,FAIL,未产生临时预留
+lost_offer,FAIL,有预留却无领取状态
+misbound,FAIL,错误绑定到W71
+claim_noop,FAIL,领取后未转为已报名
+stale_roster,FAIL,候补确认后组织者仍显示预留
+extra_seat,FAIL,领取后超额
+premature,FAIL,领取前组织者已经把候补者列为正式成员
+missing_cta,FAIL,待确认却无约定操作按钮
+missing_evidence,UNKNOWN,组织者视图503导致跨端证据不完整

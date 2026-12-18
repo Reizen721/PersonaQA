@@ -1,0 +1,21 @@
+{
+  "status": "NO_DATA",
+  "groups": {
+    "explicit": {
+      "n": 0,
+      "reached_first": 0,
+      "completed": 0,
+      "within_60s": 0,
+      "median_completed_seconds": null,
+      "reordered": 0
+    },
+    "vague": {
+      "n": 0,
+      "reached_first": 0,
+      "completed": 0,
+      "within_60s": 0,
+      "median_completed_seconds": null,
+      "reordered": 0
+    }
+  }
+}

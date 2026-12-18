@@ -1,0 +1,69 @@
+{
+  "python": "3.12.16",
+  "seconds": 1.205,
+  "n_cases": 16,
+  "executions": 48,
+  "mismatches_or_drifts": 0,
+  "confusion_by_case": {
+    "sender": {
+      "FAIL": {
+        "FAIL": 1,
+        "PASS": 8,
+        "UNKNOWN": 0
+      },
+      "PASS": {
+        "FAIL": 0,
+        "PASS": 6,
+        "UNKNOWN": 0
+      },
+      "UNKNOWN": {
+        "FAIL": 0,
+        "PASS": 1,
+        "UNKNOWN": 0
+      }
+    },
+    "final": {
+      "FAIL": {
+        "FAIL": 8,
+        "PASS": 1,
+        "UNKNOWN": 0
+      },
+      "PASS": {
+        "FAIL": 0,
+        "PASS": 6,
+        "UNKNOWN": 0
+      },
+      "UNKNOWN": {
+        "FAIL": 0,
+        "PASS": 0,
+        "UNKNOWN": 1
+      }
+    },
+    "temporal": {
+      "FAIL": {
+        "FAIL": 9,
+        "PASS": 0,
+        "UNKNOWN": 0
+      },
+      "PASS": {
+        "FAIL": 0,
+        "PASS": 6,
+        "UNKNOWN": 0
+      },
+      "UNKNOWN": {
+        "FAIL": 0,
+        "PASS": 0,
+        "UNKNOWN": 1
+      }
+    }
+  },
+  "reference_requests": 561,
+  "synthetic_first_choices": 4,
+  "choice_requests": 36,
+  "reached": {
+    "vague": false,
+    "base": true,
+    "vague_shuffle": false,
+    "shuffle": true
+  }
+}
