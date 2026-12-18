@@ -1,13 +1,16 @@
 """Matched seeded-fault coverage using each generation on the same probe menu."""
 import argparse
+import os
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from random import Random
 from threading import BoundedSemaphore
 from time import monotonic
+from datetime import datetime, timezone
+import shutil
 
 from . import benchmark as b
-from .browser import CATALOG, SMOKE, roots, serve, MUTATION_TO_PROBE
+from .browser import CATALOG, SMOKE, roots, serve, MUTATION_TO_PROBE, browser_probe
 from .generations import METHODS, ROLE_NAMES, ROLES, estimate
 from .prepare import OUT, write
 
@@ -95,26 +98,67 @@ class ProbeSession(b.Session):
 
 def main():
     parser=argparse.ArgumentParser()
-    parser.add_argument("--key-file",required=True,type=Path)
+    parser.add_argument("--key-file",type=Path)
     parser.add_argument("--batch",default="generation-probes-sol")
     parser.add_argument("--workers",type=int,default=2)
+    parser.add_argument("--out",type=Path)
+    parser.add_argument("--repeats",type=int,default=1)
+    parser.add_argument("--resume",action="store_true")
+    parser.add_argument("--tool-workers",type=int,default=1)
+    parser.add_argument("--projects",nargs="+",choices=tuple(ROLES),default=list(ROLES))
+    parser.add_argument("--variants",nargs="+",choices=("original","variant"),default=["original","variant"])
+    parser.add_argument("--methods",nargs="+",choices=METHODS,default=list(METHODS))
     args=parser.parse_args()
-    key=args.key_file.read_text("utf-8-sig").strip()
+    env_key=os.environ.pop("OPENAI_API_KEY","")
+    key=args.key_file.read_text("utf-8-sig").strip() if args.key_file else env_key.strip()
+    if any(m!="script" for m in args.methods) and not key.startswith("sk-"):parser.error("Set OPENAI_API_KEY.")
+    if not 1<=args.repeats<=10 or not 1<=args.workers<=6 or not 1<=args.tool_workers<=3:parser.error("invalid worker count or repeats")
     b.MODEL="gpt-6.2-sol"
-    b.TOOL_SLOTS=BoundedSemaphore(1)
-    target=OUT/args.batch;target.mkdir()
-    jobs=[(p,v,m,1) for p,v in roots() for m in METHODS]
+    b.TOOL_SLOTS=BoundedSemaphore(args.tool_workers)
+    target=args.out if args.out else OUT/args.batch
+    target.mkdir(parents=True,exist_ok=args.resume)
+    active={k:path for k,path in roots().items() if k[0] in args.projects and k[1] in args.variants}
+    jobs=[(p,v,m,rep) for p,v in active for m in args.methods for rep in range(1,args.repeats+1)]
     Random(20261219).shuffle(jobs)
-    write(target/"design.json",{"model":b.MODEL,"methods":METHODS,"jobs":jobs,"probe_budget":8,
-         "max_model_steps":8,"scope":"single user workspace QA roles with fresh context per probe, V3/V4 use the same structured observations",
-         "seeded_probes":MUTATION_TO_PROBE})
-    servers={k:serve(p) for k,p in roots().items()}
+    design={"model":b.MODEL,"methods":args.methods,"jobs":jobs,"probe_budget":8,
+            "max_model_steps":8,"scope":"single user workspace QA roles with fresh context per probe, V3/V4 use the same structured observations",
+            "seeded_probes":MUTATION_TO_PROBE}
+    completed=[]
+    if args.resume:
+        existing=b.read(target/"design.json")
+        assert existing["model"]==b.MODEL and {tuple(j) for j in existing["jobs"]}==set(jobs)
+        debug=target.parent/(target.name+"-interrupted-"+datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ"))
+        missing=[]
+        for p,v,m,rep in jobs:
+            path=target/p/v/m/str(rep)
+            if (path/"summary.json").is_file():
+                row=b.read(path/"summary.json")
+                assert (row["project"],row["version"],row["method"],row["rep"])==(p,v,m,rep)
+                completed.append(row)
+            else:
+                missing.append((p,v,m,rep))
+                if path.is_dir():
+                    dest=debug/p/v/m/str(rep)
+                    assert path.resolve().is_relative_to(target.resolve()) and dest.resolve().is_relative_to(debug.resolve())
+                    dest.parent.mkdir(parents=True,exist_ok=True)
+                    shutil.move(str(path),str(dest))
+        write(target/"resume.json",{"completed":len(completed),"remaining":len(missing),"debug":debug.name,
+                                   "workers":args.workers,"tool_workers":args.tool_workers})
+        jobs=missing
+    else:write(target/"design.json",design)
+    servers={k:serve(p) for k,p in active.items()}
     try:
+        initial_pages={}
+        for p,v in active:
+            probe="overview" if p=="ZenAnalysis" else "home"
+            previous=OUT/"calibrated"/p/v/probe/"result.json"
+            if previous.is_file():initial_pages[p,v]=b.read(previous)
+            else:initial_pages[p,v]=browser_probe(p,servers[p,v][1],probe,previous.parent)
         def run(job):
             p,v,m,rep=job
-            initial=b.read(OUT/"calibrated"/p/v/("overview" if p=="ZenAnalysis" else "home")/"result.json")
+            initial=initial_pages[p,v]
             return ProbeSession(p,v,m,rep,servers[p,v][1],key,target/p/v/m/str(rep),initial).run()
-        with ThreadPoolExecutor(max_workers=args.workers) as pool:results=list(pool.map(run,jobs))
+        with ThreadPoolExecutor(max_workers=args.workers) as pool:results=completed+list(pool.map(run,jobs))
         write(target/"results.json",results)
         write(target/"usage.json",estimate([b.read(p) for p in target.rglob("attempt-*.json")]))
     finally:

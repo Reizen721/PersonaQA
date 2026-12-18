@@ -29,6 +29,8 @@ python -m venv .venv
 
 The workbench opens in your browser at a local address. Pick **固定回归** to run the built-in registration workflow, or **单个场景** to inspect an individual case. No API key is required for the fixed tests.
 
+The [packaged wheel](https://github.com/Reizen721/PersonaQA/blob/main/release/personaqa-0.3.0rc2-py3-none-any.whl) also works for the built-in tests without a source checkout. Install it with pip and launch `personaqa-workbench`.
+
 ![PersonaQA workbench](docs/workbench.png)
 
 You can also use the CLI.
@@ -58,6 +60,22 @@ This step requires Git, Node.js, npm and network access. It builds the pinned or
 The built-in W17 regression covers 28 synthetic variants, with three repeats. In the M6 run all 1,329 observed events matched the frozen references. The experiment contains intentionally faulty variants, so the expected distribution is 30 PASS, 51 FAIL and 3 UNKNOWN.
 
 In the separate Gitea and Vikunja collaboration study, V4 completed 20 of 24 matched tasks and the single agent completed 24. In the eight harder routing tasks, both completed all eight. A task-specific deterministic rule also completed all eight.
+
+We also ran every generation on ZenAnalysis and a personal blog using GPT-6.2 Sol. The benchmark contains 72 end-to-end workflow runs and 36 first-attempt fault-probe runs, plus two retries after API failures.
+
+| Strategy | Healthy workflow passes / 4 | Seeded probes hit / 8 |
+| --- | ---: | ---: |
+| Fixed script | 4 | 0 |
+| Weak prompt | 0 | 4 (7 after retry) |
+| Strong prompt | 0 | 7 |
+| Single agent | 2 | 3 |
+| Original multi-agent | 2 | 7 |
+| V1 | 0 | 2 (4 after retry) |
+| V2 | 1 | 6 |
+| V3 | 1 | 6 |
+| V4 | 4 | 7 |
+
+Different tasks favor different methods. V4 matched the reference script on the healthy workflows, and strong prompts also performed well on the fault probes. [Full benchmark tables and conditions](docs/GENERATION_RESULTS.md).
 
 ## Current limits
 

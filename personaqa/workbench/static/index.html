@@ -44,6 +44,7 @@
               <p class="note" id="case-note"></p>
             </div>
             <div id="research-fields" hidden>
+              <label class="field">对照目标<select id="research-mode"><option value="workflow">完整业务流程</option><option value="probes">独立缺陷探针</option></select></label>
               <div class="two-fields"><label class="field">项目<select id="project"><option value="all">两个项目</option><option value="ZenAnalysis">ZenAnalysis</option><option value="PersonalSite">个人博客</option></select></label><label class="field">版本<select id="variant"><option value="both">原版及人为故障版</option><option value="original">原版</option><option value="variant">人为故障版</option></select></label></div>
               <label class="field">重复次数<select id="research-repeat"><option value="1">1 次</option><option value="2">2 次</option><option value="3">3 次</option></select></label>
               <fieldset class="method-list"><legend>策略</legend><div id="methods"></div></fieldset>
@@ -65,7 +66,7 @@
     </section>
     <section class="page" id="comparison-page" hidden>
       <div class="page-heading"><div><h1>策略对照</h1><p>同一任务下比较不同策略的实际通过情况，原版和故障版分别展示。</p></div><button class="button primary" id="new-research">运行策略实验</button></div>
-      <section class="panel comparison-panel"><div class="panel-title"><h2>对照结果</h2><span id="comparison-progress" class="chip">无记录</span></div><div class="compare-select"><label class="field">批次<select id="comparison-batch"></select></label><label class="field">项目<select id="comparison-project"><option value="ZenAnalysis">ZenAnalysis</option><option value="PersonalSite">个人博客</option></select></label><label class="field">版本<select id="comparison-variant"><option value="original">原版</option><option value="variant">人为故障版</option></select></label></div><div id="comparison-empty" class="empty"><b>暂无可展示的策略实验</b><p>运行本地项目对照后，结果会出现在这里。</p></div><div class="table-wrap" id="comparison-table" hidden><table><thead><tr><th>策略</th><th>严格通过</th><th>任务检查点</th><th>中位耗时</th><th>执行异常</th></tr></thead><tbody id="comparison-rows"></tbody></table></div><p class="note">严格通过要求完整业务任务。故障版任务失败可能反映预置缺陷，也可能由操作策略未完成引起。请结合原始证据判断。</p></section>
+      <section class="panel comparison-panel"><div class="panel-title"><h2>对照结果</h2><span id="comparison-progress" class="chip">无记录</span></div><div class="compare-select"><label class="field">批次<select id="comparison-batch"></select></label><label class="field">项目<select id="comparison-project"><option value="ZenAnalysis">ZenAnalysis</option><option value="PersonalSite">个人博客</option></select></label><label class="field">版本<select id="comparison-variant"><option value="original">原版</option><option value="variant">人为故障版</option></select></label></div><div id="comparison-empty" class="empty"><b>暂无可展示的策略实验</b><p>运行本地项目对照后，结果会出现在这里。</p></div><div class="table-wrap" id="comparison-table" hidden><table><thead><tr><th>策略</th><th id="measure-one">严格通过</th><th id="measure-two">任务检查点</th><th>中位耗时</th><th>执行异常</th></tr></thead><tbody id="comparison-rows"></tbody></table></div><p class="note" id="comparison-note">严格通过要求完整业务任务。故障版任务失败可能反映预置缺陷，也可能由操作策略未完成引起。请结合原始证据判断。</p></section>
     </section>
   </main>
   <div id="toast" class="toast" role="status" hidden></div>

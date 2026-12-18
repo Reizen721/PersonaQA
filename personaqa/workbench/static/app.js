@@ -81,7 +81,8 @@ function updateForm(){
     const methods=selectedMethods(),online=methods.some(m=>m!=="script");
     visible("consent-row",online);
     text("research-note",!config?.research_available?"当前工作区未准备项目快照及静态镜像。可在策略对照页查看已保存实验。":
-        online&&!config.key_available?"需要在启动工作台前设置 OPENAI_API_KEY。":"每轮使用独立浏览器工作区，最多 24 个动作和 8 次模型决策。");
+        online&&!config.key_available?"需要在启动工作台前设置 OPENAI_API_KEY。":
+          $("research-mode").value==="probes"?"每轮最多八个独立浏览器探针、八次模型决策。":"每轮使用独立浏览器工作区，最多 24 个动作和 8 次模型决策。");
     const n=($("project").value==="all"?2:1)*($("variant").value==="both"?2:1)*Number($("research-repeat").value)*methods.length;
     estimate="预计 "+n+" 轮"+(online?" · 在线调用":" · 无模型");
     disabled ||= !config?.research_available||!methods.length||(online&&(!config.key_available||!$("online-consent").checked));
@@ -97,7 +98,7 @@ function spec(){
       controller:strategy==="reference"?"script":strategy,provider:["single","multi"].includes(strategy)?$("provider").value:"mock",
       max_micros:Math.round(Number($("budget").value)*1e6)};
   }
-  return {kind:k,project:$("project").value,variant:$("variant").value,repeat:Number($("research-repeat").value),
+  return {kind:k,project:$("project").value,variant:$("variant").value,research_mode:$("research-mode").value,repeat:Number($("research-repeat").value),
     methods:selectedMethods(),online_consent:$("online-consent").checked};
 }
 async function submit(data){
@@ -195,9 +196,19 @@ function drawComparison(){
   if(!batch){visible("comparison-empty",true);visible("comparison-table",false);text("comparison-progress","无记录");return;}
   text("comparison-progress",batch.rows+" / "+(batch.planned||batch.rows)+" 轮"+(batch.ready?" · 已结束":" · 进行中"));
   const rows=batch.groups.filter(g=>g.project===$("comparison-project").value&&g.version===$("comparison-variant").value);
+  const probes=batch.kind==="probes",original=$("comparison-variant").value==="original";
+  text("measure-one",probes?(original?"原版观测缺陷":"预置故障命中"):"严格通过");
+  text("measure-two",probes?"已选探针":"任务检查点");
+  text("comparison-note",probes?"探针命中以实际浏览器证据和冻结判定规则计算。原版中的失败可能是已存在的缺陷。故障版命中表示已运行对应探针并观察到预置异常。":
+    "严格通过要求完整业务任务。故障版任务失败可能反映预置缺陷，也可能由操作策略未完成引起。请结合原始证据判断。");
   visible("comparison-empty",!rows.length);visible("comparison-table",!!rows.length);
   for(const r of rows){
     const tr=node("tr");tr.append(node("td",labels[r.method]||r.method));
+    if(probes){
+      append(tr,node("td",original?r.original_findings:r.seed_hits+"/"+r.seed_n),node("td",r.selected),
+        node("td",r.median_seconds===null?"—":r.median_seconds+" s"),node("td",r.errors+r.browser_errors));
+      body.append(tr);continue;
+    }
     const rate=node("div",undefined,"rate-cell"),track=node("span",undefined,"rate-bar"),fill=node("i");
     fill.style.width=ratio(r.strict,r.n)+"%";track.append(fill);
     append(rate,node("strong",r.strict+"/"+r.n),track);tr.append(append(node("td"),rate),node("td",r.milestones_passed+"/"+r.milestones_total),

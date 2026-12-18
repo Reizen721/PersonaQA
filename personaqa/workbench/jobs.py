@@ -20,6 +20,8 @@ METHODS = ("script", "weak_prompt", "strong_prompt", "single_agent",
            "multi_agent", "multi_optimized", "multi_negotiated_v2",
            "multi_negotiated_v3", "multi_planner_v4")
 PROJECTS = ("ZenAnalysis", "PersonalSite")
+SEEDED_PROBES = {"csv_quoted","clean_median","clean_minmax","report_title",
+                 "home_post","archive_post","search_zen","theme"}
 ACTIVE = {"queued", "running"}
 
 
@@ -90,8 +92,35 @@ def generation_results(folder):
         results = [item for p in folder.glob("*/*/*/*/summary.json")
                    if isinstance(item:=load(p),dict)]
     planned = design.get("jobs", [])
-    return {"rows": len(results),"planned":len(planned),"groups":aggregate(results),
+    probes="probe_budget" in design
+    groups=probe_aggregate(results) if probes else aggregate(results)
+    return {"rows": len(results),"planned":len(planned),"groups":groups,"kind":"probes" if probes else "workflow",
             "ready":(folder/"results.json").is_file(),"usage":load(folder/"usage.json",{})}
+
+
+def probe_aggregate(rows):
+    groups={}
+    for row in rows:
+        p,v,m=row.get("project"),row.get("version"),row.get("method")
+        if p not in PROJECTS or v not in ("original","variant") or m not in METHODS:continue
+        group=groups.setdefault((p,v,m),{"project":p,"version":v,"method":m,"n":0,
+            "selected":0,"seed_hits":0,"seed_n":0,"original_findings":0,"errors":0,"browser_errors":0,"times":[]})
+        observed=row.get("observed",{})
+        group["n"]+=1
+        group["selected"]+=len(observed)
+        group["errors"]+=bool(row.get("error"))
+        group["browser_errors"]+=sum(x=="ERROR" for x in observed.values())
+        if v=="variant":
+            group["seed_n"]+=4
+            group["seed_hits"]+=sum(k in SEEDED_PROBES and value=="FAIL" for k,value in observed.items())
+        else:group["original_findings"]+=sum(value=="FAIL" for value in observed.values())
+        if isinstance(row.get("wall_seconds"),(int,float)):group["times"].append(row["wall_seconds"])
+    result=[]
+    for group in groups.values():
+        times=group.pop("times")
+        group["median_seconds"]=round(median(times),1) if times else None
+        result.append(group)
+    return sorted(result,key=lambda r:(r["project"],r["version"],METHODS.index(r["method"])))
 
 
 class Jobs:
@@ -165,6 +194,7 @@ class Jobs:
             if not self.research_available:
                 raise ValueError("工作区尚未准备两个项目的原版、变体及静态资源镜像。")
             clean["project"]=choose(spec.get("project","all"),("all",*PROJECTS),"项目")
+            clean["research_mode"]=choose(spec.get("research_mode","workflow"),("workflow","probes"),"对照目标")
             clean["variant"]=choose(spec.get("variant","both"),("both","original","variant"),"版本")
             methods=spec.get("methods")
             if not isinstance(methods,list) or not methods or len(set(methods))!=len(methods) or any(m not in METHODS for m in methods):
@@ -209,7 +239,8 @@ class Jobs:
         if kind=="replay":
             return command+["replay","--batch",str(self.evidence(spec["source"])),"--case",spec["case"],
                             "--attempt",str(spec["attempt"]),"--mode",spec["mode"],"--out",str(out)]
-        return [sys.executable,"-B","-m","experiments.project_bench.generations","--out",str(out),
+        module="experiments.project_bench.generation_probes" if spec.get("research_mode")=="probes" else "experiments.project_bench.generations"
+        return [sys.executable,"-B","-m",module,"--out",str(out),
                 "--repeats",str(spec["repeat"]),"--workers","2","--methods",*spec["methods"],
                 "--variants",*(("original","variant") if spec["variant"]=="both" else (spec["variant"],)),
                 "--projects",*(PROJECTS if spec["project"]=="all" else (spec["project"],))]
@@ -335,7 +366,8 @@ class Jobs:
     def comparisons(self):
         root=self.research_root
         if root is None or not root.is_dir():return []
-        return [{"name":p.name,**generation_results(p)} for p in sorted(root.glob("generations-*"),reverse=True)
+        batches=sorted([*root.glob("generations-*"),*root.glob("generation-probes-*")],reverse=True)
+        return [{"name":p.name,**generation_results(p)} for p in batches
                 if p.is_dir() and (p/"design.json").is_file()]
 
     def close(self):

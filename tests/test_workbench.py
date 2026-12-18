@@ -8,7 +8,7 @@ from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import Request, urlopen
 
-from personaqa.workbench.jobs import Jobs, aggregate, write
+from personaqa.workbench.jobs import Jobs, aggregate, probe_aggregate, write
 from personaqa.workbench.server import Server, contained
 
 
@@ -19,6 +19,11 @@ class StubJobs(Jobs):
                    "(p/'manifest.json').write_text(json.dumps({'counts':{'PASS':1},'status':'complete'}));"
                    "(p/'report.html').write_text('<h1>Evidence</h1>')")
         return [sys.executable, "-B", "-c", program, str(self.evidence(job["id"]))]
+
+
+class SlowJobs(Jobs):
+    def command(self, job):
+        return [sys.executable, "-B","-c","import time; time.sleep(30)"]
 
 
 class WorkbenchTest(unittest.TestCase):
@@ -95,6 +100,27 @@ class WorkbenchTest(unittest.TestCase):
         self.assertEqual(len(groups),2)
         original=groups[0]
         self.assertEqual((original["n"],original["strict"],original["errors"],original["median_seconds"]),(2,1,1,5))
+
+    def test_seeded_probe_counts_only_variant_hits(self):
+        key={"project":"ZenAnalysis","method":"script","observed":{"clean_median":"FAIL","report_markup":"FAIL","forecast":"ERROR"}}
+        rows=probe_aggregate([{**key,"version":"original"},{**key,"version":"variant"}])
+        self.assertEqual(rows[0]["original_findings"],2)
+        self.assertEqual(rows[1]["seed_hits"],1)
+        self.assertEqual(rows[1]["browser_errors"],1)
+
+    def test_cancel_owned_subprocess(self):
+        with tempfile.TemporaryDirectory() as temp:
+            jobs=SlowJobs(Path(temp))
+            try:
+                job=jobs.submit({"kind":"suite","repeat":1})
+                deadline=time.monotonic()+5
+                while time.monotonic()<deadline and jobs.process is None:
+                    time.sleep(.05)
+                self.assertIsNotNone(jobs.process)
+                self.assertEqual(jobs.cancel(job["id"])["state"],"cancelled")
+                result=self.wait_for(jobs,job["id"])
+                self.assertEqual(result["state"],"cancelled")
+            finally:jobs.close()
 
 
 if __name__=="__main__":
